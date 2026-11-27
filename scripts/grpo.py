@@ -49,7 +49,11 @@ def main(a: argparse.Namespace) -> None:
     cap = G.chosen_cap(model_id)      # not a flag: a cap from the wrong model wasted a run once
     items = [i for i in E.load_split(ROOT, "train") if i.task in tasks]
     rng = np.random.default_rng(a.seed)
-    need = a.steps * a.num_generations            # one question per generation group, no repeats
+    # The POOL the trainer draws from: steps x num_generations questions, no repeats. It is not what a
+    # run sees. per_device_train_batch_size counts completions, and it equals num_generations, so each
+    # step is ONE question sampled num_generations times: a run sees `steps` questions (250), not the
+    # pool. Kept as it is so the recorded runs stay reproducible; `questions_used` below is the pool.
+    need = a.steps * a.num_generations
     pick = [items[i] for i in rng.choice(len(items), min(need, len(items)), replace=False)]
     tok = AutoTokenizer.from_pretrained(model_id)
     ds = Dataset.from_list([{"prompt": G.build_prompt(tok, it.question), "answer": it.answer,
