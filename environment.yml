@@ -1,0 +1,24 @@
+name: chem-rl
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - rdkit=2026.9.2
+  - numpy=2.4.6
+  - matplotlib=3.11.2
+  - pytest=9.2.0
+  - pip:
+      # PyTorch for sm_120 (RTX 50-series) needs the CUDA 12.8 wheels, which are not on PyPI.
+      - --extra-index-url https://download.pytorch.org/whl/cu128
+      - torch==2.11.0+cu128
+      - transformers==5.24.1
+      - trl==1.19.0
+      - peft==0.22.0
+      - accelerate==1.16.0
+      - datasets==5.2.0
+      # molsets, the MOSES molecule source, is deliberately NOT listed here. It pins
+      # pomegranate==0.12.0, whose Cython sources no longer compile, and pip aborts the whole pip
+      # section when that build fails - leaving an environment with no torch either. Install it on
+      # its own with --no-deps, as the Reproduce block in README.md does. Nothing here uses
+      # pomegranate; molsets is read only for its bundled molecule list.

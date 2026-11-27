@@ -62,7 +62,7 @@ text; a hedged answer ("about 3"); a formula with a charge, which is ambiguous i
 
 ## Reproduce the dataset
 ```bash
-micromamba create -n chem-rl -f environment.yml && micromamba activate chem-rl   # once the GPU steps land
+micromamba create -n chem-rl -f environment.yml && micromamba activate chem-rl
 pip install --no-deps molsets==0.3.1   # the molecule source; its pinned pomegranate no longer builds
 pip install --no-deps -e .
 chem-rl build                # data/<split>.jsonl and results/dataset_audit.json
