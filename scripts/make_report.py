@@ -341,6 +341,53 @@ def table_cost_accuracy() -> list[str]:
     return L
 
 
+def table_repair() -> list[str]:
+    runs = {arm: r for arm in ("base", "grpo_verified")
+            if (r := read(f"repair_{arm}_validation_seed0.json"))}
+    if not runs:
+        skipped.append("the inference-time repair table (no repair_*_validation_seed0.json yet)")
+        return []
+    name = {"self": "self-check, no information", "partial": "partial check (never says right or wrong)",
+            "oracle": "oracle: told it is wrong (upper bound)"}
+    L = ["### Inference-time repair: one more turn", "",
+         "The model answers, then gets one more turn. The first turn is the reply that produced the "
+         "scores above, not a new sample. The *partial* check can only say an answer is missing, "
+         "unreadable or impossible for the molecule; it rejects no true answer in any split, and its "
+         "messages contain no numbers. The *oracle* row is an upper bound: its signal is the training "
+         "reward, which would not exist for a new task.", "",
+         "| Arm | Second turn | First turn | After repair | Change (95% interval) | Fixed / broken | "
+         "Asked | Extra tokens per question |", "|---|---|---|---|---|---|---|---|"]
+    for arm, r in runs.items():
+        for variant, v in r["variants"].items():
+            ch, fl = v["change_from_first_turn"], v["flips"]
+            L.append(f"| {LABEL[arm]} | {name[variant]} | {pct(r['first_turn']['pass@1'])} | "
+                     f"{pct(v['final']['pass@1'])} | {100 * ch['difference']:+.1f} pp "
+                     f"({100 * ch['ci_low']:+.1f} to {100 * ch['ci_high']:+.1f}); {ch['verdict']} | "
+                     f"{fl['wrong_to_right']} / {fl['right_to_wrong']} | "
+                     f"{pct(v['share_given_a_second_turn'])} | {v['extra_generated_tokens_per_question']:.0f} |")
+    L.append("")
+    base = runs.get("base")
+    if base and (p := base["variants"].get("partial")) and p.get("why_a_second_turn_was_asked"):
+        reasons = ", ".join(f"{k} {n}" for k, n in p["why_a_second_turn_was_asked"].items())
+        L += [f"What the partial check caught on the base model: {reasons}. It caught "
+              f"{pct(p['share_of_wrong_first_answers_the_check_caught'])} of the wrong first answers; the "
+              "rest were wrong but possible, which no check short of the answer can see.", ""]
+    if base and (g := base.get("against_grpo_single_answer")):
+        # Both non-oracle variants, never "the best one": choosing after seeing would be a selection.
+        L.append("Can repair stand in for training? The base model after one repair turn, against one GRPO "
+                 "answer, paired on the same questions:")
+        L.append("")
+        for v in ("self", "partial"):
+            if (d := g.get(v)):
+                L.append(f"- {name[v]}: {pct(d['base_with_repair'])} against {pct(d['grpo_one_answer'])}, "
+                         f"{100 * d['difference']:+.1f} pp ({100 * d['ci_low']:+.1f} to "
+                         f"{100 * d['ci_high']:+.1f}); "
+                         + ("no difference measured." if d["crosses_zero"] else
+                            "repair is ahead." if d["difference"] > 0 else "training is ahead."))
+        L.append("")
+    return L
+
+
 # --------------------------------------------------------------------------------------------------
 # tables
 # --------------------------------------------------------------------------------------------------
@@ -513,7 +560,7 @@ def main() -> None:
     drew = {"training": figure_training(), "pass_at_k": figure_pass_at_k(),
             "per_task": figure_per_task(), "cost_accuracy": figure_cost()}
     body = (table_headline() + table_per_task() + table_comparisons() + table_cost_accuracy()
-            + table_audit() + table_cost())
+            + table_repair() + table_audit() + table_cost())
     wrote = inject("RESULTS", body)
     card = inject("CARD_RESULTS", card_results(), ROOT / "docs" / "MODEL_CARD.md")
     print(json.dumps({"figures": {k: v for k, v in drew.items() if v},

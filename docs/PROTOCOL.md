@@ -204,6 +204,24 @@ on the same questions, and the code refuses otherwise; (4) training cost counts 
 extra seeds measure spread and a deployment trains once. It is reported whatever it shows, including
 "the training is never repaid". Code: `src/chem_rl/cost.py`, `scripts/cost_curve.py`.
 
+**2026-11-27 — an inference-time repair experiment is added, fixed before any validation score.**
+A second question beside training: does one more turn fix wrong answers, and how much does the signal in
+that turn matter? Three variants, from no information to all of it — *self* ("check your answer",
+always asked), *partial* (asked only when a cheap check finds no answer line, an unreadable answer, or a
+value impossible for the molecule; it never says whether an answer is right, the analogue of a dry run
+in an agentic workflow), and *oracle* (asked only when the verifier says the answer is wrong, and labelled
+an upper bound because the verifier is the training reward). Rules fixed now, with no validation score
+of any arm yet in existence: (1) the first turn is never regenerated — it is the greedy reply that
+produced the arm's validation score, and the script asserts that re-scoring it gives exactly that
+number; (2) one second turn only, greedy, at the arm's calibrated cap; (3) the partial check must reject
+no true answer in any split — measured at 0 of 5,985 before any generation, and the script refuses to
+run otherwise — and its messages contain no digits, so it cannot leak an answer or a bound; (4) every
+variant is reported with its paired change from the first turn, the number of answers it flipped in each
+direction, and the extra tokens it cost; (5) run on the base model and the GRPO arm (seed 0) only. The
+partial bounds are loose by construction, so most of what that variant catches is expected to be
+missing answer lines; the share of each catch reason is reported so this cannot be over-read.
+Code: `src/chem_rl/repair.py`, `scripts/repair.py`.
+
 **2026-11-27 — Unicode subscripts are folded to digits in the verifier.** Found while calibrating
 generation length, before any arm was scored: the base model's most common way of writing a correct
 formula was `C₁₂H₁₂O₂`, which the parser rejected. Accepting an answer that is chemically identical is
