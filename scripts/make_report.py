@@ -471,7 +471,10 @@ def table_cost() -> list[str]:
     for arm in ("grpo_verified", "grpo_random", "grpo_format_only"):
         if (g := read(f"grpo_{arm.removeprefix('grpo_')}_seed0.json")):
             st, co = g["settings"], g["cost"]
-            rows.append((LABEL[arm], f"{st['steps']} steps x {st['num_generations']} generations",
+            # grpo.py sets the per-device batch to num_generations, so each step is ONE question sampled
+            # num_generations times. "questions_used" in the file is the pool the trainer drew from.
+            rows.append((LABEL[arm], f"{st['steps']} questions x {st['num_generations']} samples "
+                                     f"({st['steps'] * st['num_generations']:,} rollouts)",
                          f"{co['train_seconds'] / 3600:.2f} h",
                          f"{co['seconds_per_step']:.1f} s/step, peak {co['peak_memory_gb']:.1f} GB"))
     if not rows:
@@ -483,6 +486,17 @@ def table_cost() -> list[str]:
     L += ["", f"{total:.1f} GPU-hours on one 16 GB consumer card, bf16 and LoRA throughout. "
               "Generation during training is plain `transformers`; vLLM was not needed and is recorded "
               "as untested.", ""]
+    s = read("sft_seed0.json")
+    g = read("grpo_verified_seed0.json")
+    if s and g:
+        c, st = s["collection"], g["settings"]
+        L += ["**The two training arms did not see the same amount of data, and this is stated rather than "
+              f"hidden.** SFT sampled {c['prompts_tried']:,} training questions {c['samples_per_prompt']} "
+              f"times each and trained on the {c['kept_examples']:,} replies the verifier accepted. GRPO "
+              f"trained on {st['steps']:,} questions, {st['num_generations']} samples each. Both sizes were "
+              "fixed from compute before any arm was scored. SFT also used more GPU time. So if GRPO "
+              "comes out ahead, it did so on fewer questions; if SFT comes out ahead, part of the "
+              "difference may be the data.", ""]
     return L
 
 
