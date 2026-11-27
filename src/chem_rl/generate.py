@@ -25,7 +25,14 @@ class Loaded:
     extras: dict = field(default_factory=dict)
 
 
-def load(model_id: str = MODEL_ID, dtype: str = "bfloat16", device: str = "cuda") -> Loaded:
+def load(model_id: str = MODEL_ID, dtype: str = "bfloat16", device: str = "cuda",
+         adapter: str | None = None) -> Loaded:
+    """The base model, optionally with a LoRA adapter on top.
+
+    Every arm is loaded through this one function, and the tokenizer always comes from the base model,
+    never from the adapter directory: the prompt text must be identical across arms or the comparison is
+    void (docs/PROTOCOL.md, "what would make the result invalid").
+    """
     from transformers import AutoModelForCausalLM, AutoTokenizer
     t0 = time.perf_counter()
     tok = AutoTokenizer.from_pretrained(model_id)
@@ -33,6 +40,12 @@ def load(model_id: str = MODEL_ID, dtype: str = "bfloat16", device: str = "cuda"
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
     model = AutoModelForCausalLM.from_pretrained(model_id, dtype=getattr(torch, dtype)).to(device)
+    if adapter is not None:
+        from peft import PeftModel
+        model = PeftModel.from_pretrained(model, str(adapter))
+        # Silent failure here would score the base model and report it as the trained arm.
+        assert any("lora" in name for name, _ in model.named_parameters()), \
+            f"no LoRA weights were loaded from {adapter}"
     model.eval()
     probe_on = tok.apply_chat_template([{"role": "user", "content": "x"}], tokenize=False,
                                        add_generation_prompt=True, enable_thinking=True)
@@ -41,7 +54,8 @@ def load(model_id: str = MODEL_ID, dtype: str = "bfloat16", device: str = "cuda"
     return Loaded(model=model, tokenizer=tok, model_id=model_id,
                   load_seconds=time.perf_counter() - t0,
                   n_parameters=sum(p.numel() for p in model.parameters()),
-                  thinking_disabled=probe_on != probe_off)   # False means the flag does nothing here
+                  thinking_disabled=probe_on != probe_off,   # False means the flag does nothing here
+                  extras={"adapter": str(adapter) if adapter is not None else None})
 
 
 def build_prompt(tokenizer, question: str) -> str:
