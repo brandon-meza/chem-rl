@@ -68,15 +68,18 @@ answer never depends on the third decimal place of an estimate.
 ## Run sizes (fixed by the gate at the cap actually used)
 Measured on `Qwen3-1.7B` at cap 1024: 49.5 s per GRPO step with 8 generations, 10.2 GB peak, and about
 1.1 generated sequences per second (`results/feasibility_Qwen3-1.7B.json`).
-- **250 steps per GRPO run, one seed, three runs** (the arm plus the two controls): about 10.3 hours.
-  One seed, not three: the budget cannot hold three seeds of three runs, and the README says so.
+- **250 steps per GRPO run.** Three runs are required: the arm plus the two controls. The gate's smoke
+  put a run at 49.5 s per step and so at one seed; the real run measures 22.6 s per step, which buys
+  **three seeds of the verified arm** and one seed of each control — see the change-log entry, decided
+  from the step rate before any arm was scored.
 - Rejection sampling: 2,000 training questions × 4 samples (about 2.7 hours).
 - Validation scoring of each final adapter: 4 tasks × 100 questions. **No checkpoint selection is done** —
   the run length is fixed in advance and the final adapter is the one scored, which removes a degree of
   freedom rather than spending budget on it.
 - Test, scored once per arm: 4 tasks × 200 questions. pass@k and majority@k curves: base and GRPO only,
   250 questions × 16 samples.
-- Total estimate about 19 hours against the 24-hour budget.
+- Total estimate at the measured step rate, with three seeds of the arm: about 13.8 hours against the
+  24-hour budget. (The same plan costed 19 hours at the gate's over-estimated step rate.)
 
 ## Task inclusion rule (decided now, applied after the zero-shot pilot)
 After the base model is measured zero-shot on **validation** (never test), a task is kept only if base
@@ -111,8 +114,13 @@ Controls that will be reported whether or not they look good:
   feasibility gate shows that budget cannot cover three seeds, the GRPO arm runs with one seed and the
   README says one seed.
 - A GRPO run stops at a step count fixed after the feasibility gate, not when the score looks good.
-- Checkpoints are chosen on **validation** pass@1 only. The **test** split is scored once per arm, at the
-  end.
+- **No checkpoint is selected at all.** This line first read "checkpoints are chosen on validation pass@1
+  only", which contradicted the run-sizes section above; the run-sizes section is the one that was
+  applied. The run length is fixed in advance and the final adapter is the one scored, which removes the
+  degree of freedom instead of spending budget on it. Validation is used to compare arms and for the
+  audit, never to pick a step.
+- The **test** split is scored once per arm, at the end. `scripts/score_arms.py` refuses to overwrite an
+  existing test score, so "once" is enforced by the code and not just by intention.
 
 ## Reward-hacking audit
 For every trained arm: read at least 30 sampled replies by hand; measure the rate of always giving the same
@@ -160,6 +168,19 @@ superseded, and records that it did. **Final task list: `aromatic_ring_count`, `
 **2026-11-27 — step count set to 250 per run, one seed.** From the gate at the cap actually used, not from
 any result: three runs at 250 steps plus all the generation comes to about 19 of the 24 budgeted hours.
 Three seeds would not fit.
+
+**2026-11-27 — three seeds of the GRPO arm after all, decided before any arm was scored.** The gate's
+3-step smoke measured 49.5 s per step, which is why the protocol above says one seed. The real 250-step
+run settles at **22.6 s per step** — the smoke was paying model load and warm-up over only three steps.
+At the real rate one run is 1.57 h, so the three required runs cost 4.7 h and two extra seeds of the
+verified arm cost 3.1 h more: 13.8 h of the 24-hour budget including all the scoring still to come.
+A single-seed reinforcement-learning result cannot separate a real gain from run-to-run variance, so the
+verified arm runs with **seeds 0, 1 and 2** and the headline comparison reports the spread across them.
+The two controls stay at one seed each, which is enough to show a control does not reproduce the gain.
+Order of running: the two controls first, because the protocol requires them, then the extra seeds.
+**This was decided from the step rate alone and written here before any arm's score existed** — the
+deciding number is compute, not accuracy. If the extra seeds had turned out not to fit, the README would
+have said one seed.
 
 **2026-11-27 — Unicode subscripts are folded to digits in the verifier.** Found while calibrating
 generation length, before any arm was scored: the base model's most common way of writing a correct
