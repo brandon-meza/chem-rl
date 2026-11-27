@@ -37,6 +37,7 @@ def kept_tasks() -> tuple[str, list[str]]:
 
 def collect(samples: int, prompts: int, temperature: float, max_new_tokens: int, seed: int) -> dict:
     model_id, tasks = kept_tasks()
+    max_new_tokens = G.chosen_cap(model_id)
     items = [i for i in E.load_split(ROOT, "train") if i.task in tasks]
     rng = np.random.default_rng(seed)
     pick = [items[i] for i in rng.choice(len(items), min(prompts, len(items)), replace=False)]
@@ -58,7 +59,8 @@ def collect(samples: int, prompts: int, temperature: float, max_new_tokens: int,
                 texts.append({"prompt": G.build_prompt(loaded.tokenizer, item.question),
                               "completion": shortest, "task": item.task})
                 per_task[item.task]["kept"] += 1
-    stats = {"model": loaded.model_id, "tasks": tasks, "prompts_tried": len(pick),
+    stats = {"model": loaded.model_id, "tasks": tasks, "max_new_tokens": max_new_tokens,
+             "prompts_tried": len(pick),
              "samples_per_prompt": samples, "temperature": temperature,
              "kept_examples": len(texts), "keep_rate": round(len(texts) / len(pick), 4),
              "by_task": {t: {**v, "keep_rate": round(v["kept"] / v["questions"], 4) if v["questions"] else None}
@@ -102,7 +104,7 @@ def train(examples: list[dict], epochs: float, lr: float, seed: int, max_length:
 
 def main(a: argparse.Namespace) -> None:
     from peft import LoraConfig  # noqa: F401  (imported in train; kept here so a missing peft fails early)
-    collected = collect(a.samples, a.prompts, a.temperature, a.max_new_tokens, a.seed)
+    collected = collect(a.samples, a.prompts, a.temperature, a.seed)
     record = {"collection": collected["stats"]}
     if not collected["examples"]:
         record["training"] = {"skipped": "the filter kept nothing"}
@@ -122,7 +124,6 @@ if __name__ == "__main__":
     p.add_argument("--samples", type=int, default=4)
     p.add_argument("--prompts", type=int, default=2000)
     p.add_argument("--temperature", type=float, default=1.0)
-    p.add_argument("--max-new-tokens", type=int, default=512)
     p.add_argument("--epochs", type=float, default=2.0)
     p.add_argument("--learning-rate", type=float, default=1e-4)
     p.add_argument("--max-length", type=int, default=1024)

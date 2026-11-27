@@ -46,6 +46,7 @@ def main(a: argparse.Namespace) -> None:
 
     sel = G.selection()
     model_id, tasks = sel["chosen_model"], sel["tasks"]
+    cap = G.chosen_cap(model_id)      # not a flag: a cap from the wrong model wasted a run once
     items = [i for i in E.load_split(ROOT, "train") if i.task in tasks]
     rng = np.random.default_rng(a.seed)
     need = a.steps * a.num_generations            # one question per generation group, no repeats
@@ -60,7 +61,7 @@ def main(a: argparse.Namespace) -> None:
     out_dir = ROOT / "runs" / f"grpo_{a.reward}_seed{a.seed}"
     cfg = GRPOConfig(output_dir=str(out_dir), num_generations=a.num_generations,
                      per_device_train_batch_size=a.num_generations,
-                     max_completion_length=a.max_completion_length, max_steps=a.steps,
+                     max_completion_length=cap, max_steps=a.steps,
                      learning_rate=a.learning_rate, temperature=1.0, beta=a.beta,
                      reward_weights=weights, logging_steps=5, save_strategy="no", report_to=[],
                      bf16=True, use_vllm=False, seed=a.seed, log_completions=False)
@@ -78,7 +79,7 @@ def main(a: argparse.Namespace) -> None:
         "arm": a.reward, "what_the_reward_is": description, "is_a_control": a.reward != "verified",
         "model": model_id, "tasks": tasks, "questions_used": len(pick), "seed": a.seed,
         "settings": {"steps": a.steps, "num_generations": a.num_generations,
-                     "max_completion_length": a.max_completion_length,
+                     "max_completion_length": cap,
                      "learning_rate": a.learning_rate, "beta_kl": a.beta,
                      "loss_type": cfg.loss_type, "scale_rewards": cfg.scale_rewards,
                      "epsilon": cfg.epsilon, "temperature": cfg.temperature,
@@ -107,7 +108,6 @@ if __name__ == "__main__":
     p.add_argument("--reward", choices=sorted(REWARDS), default="verified")
     p.add_argument("--steps", type=int, default=250)   # fixed by the gate; see docs/PROTOCOL.md
     p.add_argument("--num-generations", type=int, default=8)
-    p.add_argument("--max-completion-length", type=int, default=512)
     p.add_argument("--learning-rate", type=float, default=1e-5)
     p.add_argument("--beta", type=float, default=0.0, help="KL coefficient; TRL's default is 0.0")
     p.add_argument("--seed", type=int, default=0)

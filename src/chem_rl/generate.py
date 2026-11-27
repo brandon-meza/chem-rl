@@ -97,3 +97,23 @@ def selection() -> dict:
     if not path.exists():
         raise SystemExit("run scripts/select_tasks.py first: no results/task_selection.json")
     return json.loads(path.read_text())
+
+
+def chosen_cap(model_id: str) -> int:
+    """The completion cap calibrated for THIS model, from results/length_calibration*.json.
+
+    Read rather than passed in: a cap calibrated on one model and used for another cut off 35% of replies
+    once already, which scored the cap instead of the model.
+    """
+    import json
+    import pathlib
+    results = pathlib.Path(__file__).resolve().parents[2] / "results"
+    tag = model_id.split("/")[-1]
+    for name in (f"length_calibration_{tag}.json", "length_calibration.json"):
+        path = results / name
+        if path.exists():
+            cal = json.loads(path.read_text())
+            if cal["model"] == model_id:
+                return int(cal["chosen_cap"])
+    raise SystemExit(f"no completion cap calibrated for {model_id}: run scripts/calibrate_length.py "
+                     f"--model {model_id}")
