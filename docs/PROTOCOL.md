@@ -44,7 +44,8 @@ answer never depends on the third decimal place of an estimate.
 - **Extraction:** the reply must end with a line `Answer: <...>`; the last such line counts. `\boxed{...}`
   is also accepted.
 - **Normalisation:** integers accept digits, number words, a decimal zero and a trailing unit word;
-  formulas are compared as element multisets after removing spaces and LaTeX subscripts, case-sensitive,
+  formulas are compared as element multisets after removing spaces and folding LaTeX **and Unicode**
+  subscripts to plain digits (a reply writing C₉H₈O₄ means C9H8O4), case-sensitive,
   and a formula written with a charge is rejected (plain-text charges are ambiguous and every molecule here
   is neutral); a choice accepts a letter or the chosen molecule written out in full.
 - **Two rewards, reported separately:** `format_reward` (a parsable answer line of the right kind) and
@@ -52,14 +53,23 @@ answer never depends on the third decimal place of an estimate.
   weighted higher; the exact weights are recorded in the run's results file.
 - The build asserts that the verifier accepts the stored answer of **every** question in the dataset.
 
+## Generation settings (fixed by the feasibility gate, before anything was scored)
+- **Completion length cap: 512 tokens**, chosen by a mechanical rule in `scripts/calibrate_length.py`:
+  the smallest cap tried that cuts off fewer than 5% of replies. At 256 tokens 11% of replies were cut
+  off, which would have shown up as a format failure the model did not commit; at 512 and 768 none were,
+  and the longest reply observed was 357 tokens. Accuracy was not part of the rule.
+- Greedy decoding for pass@1; temperature 1.0 for the pass@k and majority-vote curves.
+- Generation during training is done by `transformers` (`use_vllm=False`); the gate showed the budget is
+  met without vLLM, so vLLM on this GPU was not pursued and is recorded as untested.
+
 ## Task inclusion rule (decided now, applied after the zero-shot pilot)
 After the base model is measured zero-shot on **validation** (never test), a task is kept only if base
 pass@1 is between 5% and 90%. A task below 5% gives reinforcement learning almost no signal to start from;
 a task above 90% has no room to improve. Dropped tasks are named in the README with their pilot scores.
 
 ## Arms
-1. **Base, zero-shot.** Qwen3-0.6B-Instruct, with thinking disabled, greedy for pass@1 and sampled for the
-   pass@k curves.
+1. **Base, zero-shot.** `Qwen/Qwen3-0.6B` (Apache-2.0; 0.75B parameters by its own config), with thinking
+   disabled in the chat template, greedy for pass@1 and sampled for the pass@k curves.
 2. **Rejection-sampling fine-tuning.** Sample from the base model on training questions, keep only replies
    the verifier marks correct, LoRA-fine-tune on those. No external model and no API is used anywhere.
 3. **GRPO** (TRL), LoRA, from the base model, with the verifier as the reward.

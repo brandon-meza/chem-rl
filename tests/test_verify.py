@@ -96,3 +96,11 @@ def test_the_verifier_agrees_with_rdkit_on_a_sample_of_real_molecules():
             item = T.single_molecule_item(task, smi)
             assert V.is_correct(item, f"Answer: {item.answer}"), (task, smi)
             assert V.format_reward(item, f"Answer: {item.answer}") == 1.0
+
+
+def test_unicode_subscripts_are_read_as_digits():
+    """A model writing C₉H₈O₄ means C9H8O4; that is the same answer, not a different one."""
+    assert V.parse_formula("C₉H₈O₄") == V.parse_formula("C9H8O4")
+    assert V.is_correct(FORMULA, "Answer: C₉H₈O₄")
+    assert V.is_correct(FORMULA, "Answer: **C₉H₈O₄**".replace("*", ""))
+    assert V.parse_integer("₂") == 2

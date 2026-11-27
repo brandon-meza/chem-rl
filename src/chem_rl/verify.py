@@ -22,6 +22,11 @@ from rdkit import Chem
 
 from .tasks import CHOICE_LETTERS, Item
 
+# Models write formulas with Unicode subscripts ("C₁₂H₂O") as readily as with LaTeX ones; both mean the
+# same thing, so both are folded to plain digits before parsing.
+SUBSCRIPTS = str.maketrans({0x2080 + d: str(d) for d in range(10)} |
+                           {0x2070 + d: str(d) for d in range(10)} |
+                           {0x00b9: "1", 0x00b2: "2", 0x00b3: "3"})
 ANSWER_LINE = re.compile(r"answer\s*:\s*(.+)", re.IGNORECASE)
 BOXED = re.compile(r"\\boxed\s*\{([^}]*)\}")
 ELEMENT = re.compile(r"([A-Z][a-z]?)(\d*)")
@@ -46,7 +51,7 @@ def extract_answer(reply: str) -> str | None:
 
 
 def parse_integer(text: str) -> int | None:
-    s = text.strip().lower().rstrip(".").strip()
+    s = text.translate(SUBSCRIPTS).strip().lower().rstrip(".").strip()
     for unit in UNITS:
         if s.endswith(unit):
             s = s[: -len(unit)].strip()
@@ -62,7 +67,7 @@ def parse_integer(text: str) -> int | None:
 
 def parse_formula(text: str) -> dict[str, int] | None:
     """Element counts of a molecular formula, or None if the string is not a formula."""
-    s = re.sub(r"[\s_{}$\\~]", "", text.strip()).rstrip(".")
+    s = re.sub(r"[\s_{}$\\~]", "", text.translate(SUBSCRIPTS).strip()).rstrip(".")
     if not s:
         return None
     if "+" in s or "-" in s:
