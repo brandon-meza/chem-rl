@@ -69,17 +69,23 @@ answer never depends on the third decimal place of an estimate.
 Measured on `Qwen3-1.7B` at cap 1024: 49.5 s per GRPO step with 8 generations, 10.2 GB peak, and about
 1.1 generated sequences per second (`results/feasibility_Qwen3-1.7B.json`).
 - **250 steps per GRPO run.** Three runs are required: the arm plus the two controls. The gate's smoke
-  put a run at 49.5 s per step and so at one seed; the real run measures 22.6 s per step, which buys
-  **three seeds of the verified arm** and one seed of each control — see the change-log entry, decided
-  from the step rate before any arm was scored.
+  put a run at 49.5 s per step and so at one seed; the recorded rate of the real run is 14.29 s per
+  step, which buys **three seeds of the verified arm** and one seed of each control — see the
+  change-log entry, decided from the step rate before any arm was scored.
+- The budget came in well under the estimate. **The design was not widened again afterwards**: by then
+  the arm's training curve had been seen, and changing the design after seeing a result is the thing
+  this protocol exists to prevent. Spare budget is reported as spare, not spent.
 - Rejection sampling: 2,000 training questions × 4 samples (about 2.7 hours).
 - Validation scoring of each final adapter: 4 tasks × 100 questions. **No checkpoint selection is done** —
   the run length is fixed in advance and the final adapter is the one scored, which removes a degree of
   freedom rather than spending budget on it.
 - Test, scored once per arm: 4 tasks × 200 questions. pass@k and majority@k curves: base and GRPO only,
   250 questions × 16 samples.
-- Total estimate at the measured step rate, with three seeds of the arm: about 13.8 hours against the
-  24-hour budget. (The same plan costed 19 hours at the gate's over-estimated step rate.)
+- Total at the recorded step rate, with three seeds of the arm: **about 10.4 hours** of the 24-hour
+  budget. Recorded: 2.05 h for rejection sampling and its SFT, 4.96 h for the five GRPO runs. Estimated
+  at 1.1 generated sequences per second: 0.71 h to score seven arms on validation, 0.61 h for the test
+  split, 2.04 h for the pass@k curves. (The same plan costed 19 hours at the gate's over-estimated step
+  rate, which is what had made three seeds look impossible.)
 
 ## Task inclusion rule (decided now, applied after the zero-shot pilot)
 After the base model is measured zero-shot on **validation** (never test), a task is kept only if base
@@ -171,9 +177,12 @@ Three seeds would not fit.
 
 **2026-11-27 — three seeds of the GRPO arm after all, decided before any arm was scored.** The gate's
 3-step smoke measured 49.5 s per step, which is why the protocol above says one seed. The real 250-step
-run settles at **22.6 s per step** — the smoke was paying model load and warm-up over only three steps.
-At the real rate one run is 1.57 h, so the three required runs cost 4.7 h and two extra seeds of the
-verified arm cost 3.1 h more: 13.8 h of the 24-hour budget including all the scoring still to come.
+run is far faster — the smoke was paying model load and warm-up over only three steps. The figure first
+written here, 22.6 s per step, was read off the progress bar while the run was going; the recorded value
+in `results/grpo_verified_seed0.json` is **14.29 s per step** (3,571 s for 250 steps), and that is the
+number that counts. At the recorded rate one run is 0.99 h, so the three required runs cost 3.0 h and two
+extra seeds of the verified arm cost 2.0 h more — comfortably inside the 24-hour budget with all the
+scoring still to come, where the 49.5 s estimate had made three seeds look impossible.
 A single-seed reinforcement-learning result cannot separate a real gain from run-to-run variance, so the
 verified arm runs with **seeds 0, 1 and 2** and the headline comparison reports the spread across them.
 The two controls stay at one seed each, which is enough to show a control does not reproduce the gain.
