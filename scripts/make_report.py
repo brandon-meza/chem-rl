@@ -617,7 +617,9 @@ def table_audit(split: str = "validation") -> list[str]:
                  f"| {'yes' if o['always_the_same_answer'] else 'no'} "
                  f"| {o['format_exploits']['several_answer_lines']} |")
     L += ["", "Read from the same replies the scores were computed from, not a fresh sample. At least 30 "
-              "replies per arm were also read by hand; they are kept in the audit files.", ""]
+              "replies per arm are kept in the audit files for reading by hand. *Several answer lines* "
+              "counts replies with more than one `Answer:`, so it also counts a header such as "
+              "`### Final Answer:` above the answer line.", ""]
     return L
 
 

@@ -167,7 +167,7 @@ Can repair stand in for training? The base model after one repair turn, against 
 | control: random reward | `<no answer line>` | 37.0% | - | no | 127 |
 | control: format-only reward | `1` | 21.8% | 21.8% | no | 40 |
 
-Read from the same replies the scores were computed from, not a fresh sample. At least 30 replies per arm were also read by hand; they are kept in the audit files.
+Read from the same replies the scores were computed from, not a fresh sample. At least 30 replies per arm are kept in the audit files for reading by hand. *Several answer lines* counts replies with more than one `Answer:`, so it also counts a header such as `### Final Answer:` above the answer line.
 
 ### What it cost
 
