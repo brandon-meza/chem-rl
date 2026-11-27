@@ -96,17 +96,33 @@ def figure_training() -> list[str]:
 
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(7.2, 6.0), sharex=True)
     fig.patch.set_facecolor(SURFACE)
+    import numpy as np
+
+    def smooth(values: list[float], window: int = 9) -> list[float]:
+        """Centred rolling mean. One logged point is 8 samples of ONE question, so the raw series is
+        very noisy; the raw is drawn underneath so the smoothing hides nothing."""
+        a = np.asarray(values, dtype=float)
+        if a.size < window:
+            return list(a)
+        pad = window // 2
+        padded = np.pad(a, pad, mode="edge")
+        return list(np.convolve(padded, np.ones(window) / window, mode="valid")[:a.size])
+
     for arm, r in runs.items():
         colour = SERIES.get(arm, GREY)
         dash = CONTROL_DASH.get(arm, "solid")
         steps = r["curves"]["step"]
-        top.plot(steps, r["curves"]["reward"], linewidth=2.0, color=colour, linestyle=dash,
-                 label=LABEL[arm])
+        reward = r["curves"]["reward"]
+        top.plot(steps, reward, linewidth=1.0, color=colour, linestyle=dash, alpha=0.25)
+        top.plot(steps, smooth(reward), linewidth=2.0, color=colour, linestyle=dash, label=LABEL[arm])
         length = [v for v in r["curves"]["completion_length"]]
         if any(v is not None for v in length):
-            bottom.plot(steps, length, linewidth=2.0, color=colour, linestyle=dash, label=LABEL[arm])
+            bottom.plot(steps, length, linewidth=1.0, color=colour, linestyle=dash, alpha=0.25)
+            bottom.plot(steps, smooth(length), linewidth=2.0, color=colour, linestyle=dash,
+                        label=LABEL[arm])
     top.set_ylabel("training reward")
-    top.set_title("GRPO training reward, and what the controls do with the same schedule", fontsize=11)
+    top.set_title("GRPO training reward, and what the controls do with the same schedule\n"
+                  "(faint: every logged step; bold: a 9-point rolling mean)", fontsize=10)
     bottom.set_ylabel("completion length (tokens)")
     bottom.set_xlabel("step")
     cap = next(iter(runs.values()))["settings"]["max_completion_length"]
@@ -115,7 +131,8 @@ def figure_training() -> list[str]:
                     ha="right", va="bottom", fontsize=8, color=INK2)
     for ax in (top, bottom):
         style(ax)
-    top.legend(frameon=False, fontsize=9, labelcolor=INK)
+    if len(runs) > 1:            # one series needs no legend box: the title names it
+        top.legend(frameon=False, fontsize=9, labelcolor=INK)
     fig.tight_layout()
     FIGURES.mkdir(exist_ok=True)
     fig.savefig(FIGURES / "training.png", dpi=200, facecolor=SURFACE)
@@ -348,17 +365,53 @@ def table_audit(split: str = "validation") -> list[str]:
     return L
 
 
-def inject(marker: str, body: list[str]) -> bool:
+def card_results() -> list[str]:
+    """The model card's numbers: how each arm actually did, on test where it exists."""
+    L: list[str] = []
+    for split in ("test", "validation"):
+        scores = {arm: r for arm in ("base", "sft", "grpo_verified")
+                  if (r := read(f"score_{arm}_{split}_seed0.json"))}
+        if not scores:
+            continue
+        o0 = next(iter(scores.values()))["result"]["overall"]
+        L += [f"### Measured on the {split} split ({o0['n_questions']} questions, greedy)", "",
+              "| Arm | pass@1 | 95% interval | Guessing baseline |", "|---|---|---|---|"]
+        for arm, r in scores.items():
+            o = r["result"]["overall"]
+            L.append(f"| {LABEL[arm]} | {pct(o['pass@1'])} | {pct(o['ci_low'])} to "
+                     f"{pct(o['ci_high'])} | {pct(o['guessing_baseline'])} |")
+        L.append("")
+        break           # test if it exists, otherwise validation; never both, to avoid cherry-picking
+    if not L:
+        skipped.append("the model card results block")
+        return []
+    c = read("comparisons_validation.json")
+    if c and c.get("comparisons"):
+        headline = c["comparisons"].get("grpo_verified_vs_sft")
+        if headline:
+            L += [f"The comparison the project exists to make, GRPO against SFT on the same questions: "
+                  f"{100 * headline['difference']:+.1f} pp "
+                  f"[{100 * headline['ci_low']:+.1f}, {100 * headline['ci_high']:+.1f}] - "
+                  f"**{headline['verdict']}**.", ""]
+        for name in ("grpo_random_vs_base", "grpo_format_only_vs_base"):
+            if (v := c["comparisons"].get(name)):
+                L += [f"Control, {LABEL[v['arm']]}: {100 * v['difference']:+.1f} pp "
+                      f"[{100 * v['ci_low']:+.1f}, {100 * v['ci_high']:+.1f}] against the base model - "
+                      f"{v['verdict']}.", ""]
+    return L
+
+
+def inject(marker: str, body: list[str], path: pathlib.Path | None = None) -> bool:
     if not body:
         return False
-    readme = ROOT / "README.md"
-    text = readme.read_text()
+    target = path or (ROOT / "README.md")
+    text = target.read_text()
     a, b = f"<!-- BEGIN {marker} -->", f"<!-- END {marker} -->"
     if a not in text or b not in text:
-        print(f"README has no {marker} markers; printing instead")
+        print(f"{target.name} has no {marker} markers; printing instead")
         print("\n".join(body))
         return False
-    readme.write_text(text.split(a)[0] + a + "\n" + "\n".join(body) + b + text.split(b)[1])
+    target.write_text(text.split(a)[0] + a + "\n" + "\n".join(body) + b + text.split(b)[1])
     return True
 
 
@@ -367,8 +420,10 @@ def main() -> None:
             "per_task": figure_per_task()}
     body = (table_headline() + table_per_task() + table_comparisons() + table_audit() + table_cost())
     wrote = inject("RESULTS", body)
+    card = inject("CARD_RESULTS", card_results(), ROOT / "docs" / "MODEL_CARD.md")
     print(json.dumps({"figures": {k: v for k, v in drew.items() if v},
                       "readme_results_block_written": wrote,
+                      "model_card_results_block_written": card,
                       "skipped_because_inputs_are_missing": skipped}, indent=2))
 
 
