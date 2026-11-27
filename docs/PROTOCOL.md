@@ -191,6 +191,19 @@ Order of running: the two controls first, because the protocol requires them, th
 deciding number is compute, not accuracy. If the extra seeds had turned out not to fit, the README would
 have said one seed.
 
+**2026-11-27 — an accuracy-against-cost analysis is added, after the arm's training curve was seen.**
+Nothing about the arms changes: no prompt, verifier, schedule, question or split. This is a new
+*analysis* of the pass@k and majority@k curves the protocol already planned to collect, adding their
+cost: generated tokens and GPU-seconds per question, and the number of questions after which the GRPO
+arm's one-off training cost is repaid by cheaper inference. It was added after the arm's training
+rewards were visible but **before any validation or curve score existed**, and its rules are fixed
+here, now: (1) only strategies that return one answer are compared — majority voting over k samples —
+never pass@k, which needs an oracle; (2) the matched point is the smallest k at which base-model voting
+is at least as accurate as one GRPO sample; (3) both arms are compared at the same sampling temperature
+on the same questions, and the code refuses otherwise; (4) training cost counts one run, because the
+extra seeds measure spread and a deployment trains once. It is reported whatever it shows, including
+"the training is never repaid". Code: `src/chem_rl/cost.py`, `scripts/cost_curve.py`.
+
 **2026-11-27 — Unicode subscripts are folded to digits in the verifier.** Found while calibrating
 generation length, before any arm was scored: the base model's most common way of writing a correct
 formula was `C₁₂H₁₂O₂`, which the parser rejected. Accepting an answer that is chemically identical is

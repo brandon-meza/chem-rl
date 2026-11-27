@@ -248,6 +248,100 @@ def figure_per_task(split: str = "validation") -> list[str]:
 
 
 # --------------------------------------------------------------------------------------------------
+# 4. accuracy against cost
+# --------------------------------------------------------------------------------------------------
+
+def figure_cost() -> list[str]:
+    """Accuracy against generated tokens per question, for majority voting over k samples.
+
+    One axis per unit: tokens on x, accuracy on y. Training cost is in GPU-seconds, a different unit,
+    so it is NOT folded into this x-axis; it is the break-even number in the table instead.
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    c = read("cost_vs_accuracy.json")
+    if not c:
+        skipped.append("figures/cost_accuracy.png (no cost_vs_accuracy.json yet)")
+        return []
+    fig, ax = plt.subplots(figsize=(7.2, 4.4))
+    fig.patch.set_facecolor(SURFACE)
+    for arm, rows in c["curves"].items():
+        colour = SERIES[arm]
+        xs = [r["tokens_per_question"] for r in rows]
+        ys = [r["accuracy"] for r in rows]
+        ax.plot(xs, ys, marker="o", markersize=6, linewidth=2.0, color=colour, label=LABEL[arm])
+        for r in rows:                       # k next to each point, in text ink
+            ax.annotate(f"k={r['k']}", (r["tokens_per_question"], r["accuracy"]),
+                        xytext=(4, -11), textcoords="offset points", fontsize=7, color=INK2)
+    if (k := c["smallest_base_k_matching_the_arm"]) is not None:
+        ax.axhline(c["arm_single_sample_accuracy"], color=INK2, linewidth=1.0, linestyle=(0, (4, 3)))
+        ax.annotate(f"GRPO, one sample; base voting needs k={k} to match",
+                    xy=(0.02, c["arm_single_sample_accuracy"]), xycoords=("axes fraction", "data"),
+                    xytext=(0, 4), textcoords="offset points", fontsize=8, color=INK2)
+    from matplotlib.ticker import FuncFormatter
+    ax.set_xscale("log", base=2)
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))   # 1,024 reads better than 2^10
+    ax.margins(y=0.10)
+    ax.set_xlabel("generated tokens per question (log scale)")
+    ax.set_ylabel("majority@k accuracy")
+    ax.set_title("What accuracy costs at inference: majority voting over k samples\n"
+                 f"({c['n_questions']} validation questions, {c['decoding']})", fontsize=10)
+    style(ax)
+    # Below the axes: where the curves fall depends on the result, so no corner inside is safe.
+    handles, labels = ax.get_legend_handles_labels()
+    fig.legend(handles, labels, frameon=False, fontsize=9, labelcolor=INK, ncol=2, loc="lower center")
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    FIGURES.mkdir(exist_ok=True)
+    fig.savefig(FIGURES / "cost_accuracy.png", dpi=200, facecolor=SURFACE)
+    plt.close(fig)
+    return sorted(c["curves"])
+
+
+def table_cost_accuracy() -> list[str]:
+    c = read("cost_vs_accuracy.json")
+    if not c:
+        skipped.append("the accuracy-against-cost table (no cost_vs_accuracy.json yet)")
+        return []
+    ps = c["per_sample"]
+    L = ["### Accuracy against cost", "",
+         "Does training once beat sampling more at every question? Both arms are sampled at the same "
+         "temperature on the same questions, and only strategies that return one answer are compared: "
+         "majority voting over k samples. pass@k is not on this table, because it needs an oracle to "
+         "say which sample is right.", "",
+         "| | Base model | GRPO arm |", "|---|---|---|",
+         f"| Single-sample accuracy | {pct(c['base_single_sample_accuracy'])} | "
+         f"{pct(c['arm_single_sample_accuracy'])} |",
+         f"| Generated tokens per sample | {ps['base']['tokens']:.0f} | "
+         f"{ps['grpo_verified']['tokens']:.0f} |",
+         f"| GPU-seconds per sample, this machine | {ps['base']['seconds']:.3f} | "
+         f"{ps['grpo_verified']['seconds']:.3f} |",
+         f"| One-off training cost | none | {c['train_seconds'] / 3600:.2f} GPU-hours |", ""]
+    k = c["smallest_base_k_matching_the_arm"]
+    if k is None:
+        L.append(f"**Base-model voting did not reach the GRPO arm's single-sample accuracy at any k up to "
+                 f"{c['largest_k_measured']}.** At this budget, sampling more cannot buy what training "
+                 "bought.")
+    else:
+        L.append(f"Base-model voting needs **k={k}** to match one GRPO sample: "
+                 f"{c['base_cost_at_match']['tokens_per_question']:,.0f} tokens per question against "
+                 f"{c['arm_cost']['tokens_per_question']:,.0f}.")
+        if c["break_even_questions"] is None:
+            L.append(" At that point the base model costs no more per question, so **the training is "
+                     "never repaid in compute**.")
+        else:
+            L.append(f" The training is repaid after about **{c['break_even_questions']:,} questions** on "
+                     "this GPU; below that, sampling the base model more is the cheaper way to the same "
+                     "accuracy.")
+    L += ["", f"The GRPO arm's replies are {100 * c['reply_length_ratio_arm_over_base']:.0f}% as long as the "
+              "base model's, so part of its saving is shorter answers, not fewer samples. Training cost "
+              "counts one run; the extra seeds measure spread. Seconds are specific to this 16 GB GPU and "
+              "batched generation; tokens are the portable unit.", ""]
+    return L
+
+
+# --------------------------------------------------------------------------------------------------
 # tables
 # --------------------------------------------------------------------------------------------------
 
@@ -417,8 +511,9 @@ def inject(marker: str, body: list[str], path: pathlib.Path | None = None) -> bo
 
 def main() -> None:
     drew = {"training": figure_training(), "pass_at_k": figure_pass_at_k(),
-            "per_task": figure_per_task()}
-    body = (table_headline() + table_per_task() + table_comparisons() + table_audit() + table_cost())
+            "per_task": figure_per_task(), "cost_accuracy": figure_cost()}
+    body = (table_headline() + table_per_task() + table_comparisons() + table_cost_accuracy()
+            + table_audit() + table_cost())
     wrote = inject("RESULTS", body)
     card = inject("CARD_RESULTS", card_results(), ROOT / "docs" / "MODEL_CARD.md")
     print(json.dumps({"figures": {k: v for k, v in drew.items() if v},
