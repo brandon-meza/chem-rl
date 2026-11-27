@@ -54,13 +54,29 @@ answer never depends on the third decimal place of an estimate.
 - The build asserts that the verifier accepts the stored answer of **every** question in the dataset.
 
 ## Generation settings (fixed by the feasibility gate, before anything was scored)
-- **Completion length cap: 512 tokens**, chosen by a mechanical rule in `scripts/calibrate_length.py`:
-  the smallest cap tried that cuts off fewer than 5% of replies. At 256 tokens 11% of replies were cut
-  off, which would have shown up as a format failure the model did not commit; at 512 and 768 none were,
-  and the longest reply observed was 357 tokens. Accuracy was not part of the rule.
+- **Completion length cap: per model, by the rule in `scripts/calibrate_length.py`** — the smallest cap
+  tried that cuts off fewer than 5% of replies, measured on the same questions at every cap. Accuracy is
+  not part of the rule. For `Qwen3-0.6B` that is **512** (0.6% cut off). For `Qwen3-1.7B`, which writes
+  much longer replies, no cap meets the rule: **7.1% of its replies never terminate at any cap**, so the
+  stated fallback applies — the smallest cap within one point of the best cut-off share reached, which is
+  **1024** (7% cut off, against 34% at 512 and the same 7% at 1536). The non-terminating share is a
+  property of the model and is reported, not hidden.
 - Greedy decoding for pass@1; temperature 1.0 for the pass@k and majority-vote curves.
 - Generation during training is done by `transformers` (`use_vllm=False`); the gate showed the budget is
   met without vLLM, so vLLM on this GPU was not pursued and is recorded as untested.
+
+## Run sizes (fixed by the gate at the cap actually used)
+Measured on `Qwen3-1.7B` at cap 1024: 49.5 s per GRPO step with 8 generations, 10.2 GB peak, and about
+1.1 generated sequences per second (`results/feasibility_Qwen3-1.7B.json`).
+- **250 steps per GRPO run, one seed, three runs** (the arm plus the two controls): about 10.3 hours.
+  One seed, not three: the budget cannot hold three seeds of three runs, and the README says so.
+- Rejection sampling: 2,000 training questions × 4 samples (about 2.7 hours).
+- Validation scoring of each final adapter: 4 tasks × 100 questions. **No checkpoint selection is done** —
+  the run length is fixed in advance and the final adapter is the one scored, which removes a degree of
+  freedom rather than spending budget on it.
+- Test, scored once per arm: 4 tasks × 200 questions. pass@k and majority@k curves: base and GRPO only,
+  250 questions × 16 samples.
+- Total estimate about 19 hours against the 24-hour budget.
 
 ## Task inclusion rule (decided now, applied after the zero-shot pilot)
 After the base model is measured zero-shot on **validation** (never test), a task is kept only if base
@@ -129,6 +145,21 @@ kept tasks are below their guessing baselines**, so the base model is worse than
 value. The band is left as written, because changing it after seeing the numbers is exactly what this
 protocol forbids. Instead, every table reports the guessing baseline next to the score, and the README
 must say that beating the base model and beating the guessing baseline are two different claims.
+
+**2026-11-27 — the first 1.7B pilot was invalid and was re-run; the task list comes from the re-run.**
+The completion cap had been calibrated on 0.6B (512 tokens) and then used for 1.7B, which writes far
+longer replies: **35% of its replies were cut off**, destroying the answer line and scoring the cap rather
+than the model. A GRPO smoke run made it obvious — every completion clipped, reward exactly 0.000 at every
+step. The cap was recalibrated per model (1024 for 1.7B) and the pilot re-run: answer-line compliance went
+from 64% to 90%, overall pass@1 from 0.063 to 0.077, and `logp_choice` came back inside the inclusion
+band, giving four tasks instead of three. The invalid run is kept as
+`results/pilot_Qwen3-1.7B_cap512_superseded.json`; `scripts/select_tasks.py` ignores any file marked
+superseded, and records that it did. **Final task list: `aromatic_ring_count`, `hba`, `hbd`,
+`logp_choice`** — all four still below their guessing baselines.
+
+**2026-11-27 — step count set to 250 per run, one seed.** From the gate at the cap actually used, not from
+any result: three runs at 250 steps plus all the generation comes to about 19 of the 24 budgeted hours.
+Three seeds would not fit.
 
 **2026-11-27 — Unicode subscripts are folded to digits in the verifier.** Found while calibrating
 generation length, before any arm was scored: the base model's most common way of writing a correct

@@ -29,10 +29,10 @@ from chem_rl import rewards as R          # noqa: E402
 from chem_rl import verify as V           # noqa: E402
 
 # The planned runs, so the gate reports a budget rather than a bare rate.
-PLANNED = {"rejection_sampling_generation": {"prompts": 8000, "samples_each": 4},
-           "grpo": {"steps": 500}, "grpo_random_reward_control": {"steps": 500},
-           "grpo_format_only_control": {"steps": 500},
-           "evaluation_samples": {"prompts": 3500, "samples_each": 16}}
+PLANNED = {"rejection_sampling_generation": {"prompts": 2000, "samples_each": 4},
+           "grpo_runs": {"runs": 3, "steps": 300},
+           "test_pass_at_1": {"arms": 5, "prompts": 800, "samples_each": 1},
+           "pass_at_k_curves": {"arms": 2, "prompts": 400, "samples_each": 16}}
 
 
 def main(steps: int, budget_hours: float, num_generations: int, max_completion_length: int,
@@ -78,16 +78,13 @@ def main(steps: int, budget_hours: float, num_generations: int, max_completion_l
     sec_per_step = out["grpo_smoke"].get("seconds_per_step")
     if sec_per_step:
         gen_rate = max(v["sequences_per_second"] for v in out["generation"].values())
-        hours = {"grpo_500_steps": 500 * sec_per_step / 3600,
-                 "three_grpo_runs_500_steps": 3 * 500 * sec_per_step / 3600,
-                 "rejection_sampling_generation":
-                     PLANNED["rejection_sampling_generation"]["prompts"] *
-                     PLANNED["rejection_sampling_generation"]["samples_each"] / gen_rate / 3600,
-                 "evaluation_samples":
-                     PLANNED["evaluation_samples"]["prompts"] *
-                     PLANNED["evaluation_samples"]["samples_each"] / gen_rate / 3600}
-        hours["total_estimate"] = (hours["three_grpo_runs_500_steps"] +
-                                   hours["rejection_sampling_generation"] + hours["evaluation_samples"])
+        seq = {k: v.get("arms", 1) * v.get("runs", 1) * v.get("prompts", 0) * v.get("samples_each", 1)
+               for k, v in PLANNED.items() if "prompts" in v}
+        hours = {f"generation_{k}": n / gen_rate / 3600 for k, n in seq.items()}
+        hours["grpo_runs"] = (PLANNED["grpo_runs"]["runs"] * PLANNED["grpo_runs"]["steps"]
+                              * sec_per_step / 3600)
+        hours["one_grpo_run"] = PLANNED["grpo_runs"]["steps"] * sec_per_step / 3600
+        hours["total_estimate"] = sum(v for k, v in hours.items() if k != "one_grpo_run")
         out["budget"] = {k: round(v, 2) for k, v in hours.items()}
         out["fits_budget"] = bool(hours["total_estimate"] <= budget_hours)
     (ROOT / "results").mkdir(exist_ok=True)

@@ -4,6 +4,11 @@ A cap that cuts replies off produces a fake "no answer line", which would look l
 would also starve the reward. So the cap is chosen as the smallest tried value that cuts off fewer than
 MAX_CUT_OFF of replies - a property of lengths, not of accuracy.
 
+Some replies never terminate at any cap: the model repeats itself until it is stopped. When that floor is
+above MAX_CUT_OFF the first rule cannot be met, and raising the cap only costs compute. The stated
+fallback is then the smallest cap whose cut-off share is within KNEE of the best any cap achieved - the
+point where paying for more tokens stops buying terminated replies. Which rule was used is recorded.
+
 Writes results/length_calibration.json. Accuracy is deliberately not part of the rule.
 
     python scripts/calibrate_length.py
@@ -23,12 +28,13 @@ from chem_rl import generate as G         # noqa: E402
 from chem_rl import tasks as T            # noqa: E402
 from chem_rl import verify as V           # noqa: E402
 
-CAPS = (256, 512, 768)
+CAPS = (256, 512, 1024, 1536)
 MAX_CUT_OFF = 0.05
+KNEE = 0.01          # 1 percentage point of the best cut-off share any cap reaches
 PER_TASK = 10
 
 
-def main() -> None:
+def main(model_id: str = G.MODEL_ID) -> None:
     items = B.read_jsonl(ROOT / "data" / "validation.jsonl")
     rng = np.random.default_rng(0)
     sample = []
@@ -36,7 +42,7 @@ def main() -> None:
         pool = [i for i in items if i.task == task]
         sample += [pool[i] for i in rng.choice(len(pool), PER_TASK, replace=False)]
 
-    loaded = G.load()
+    loaded = G.load(model_id)
     prompts = [G.build_prompt(loaded.tokenizer, it.question) for it in sample]
     out = {"model": loaded.model_id, "questions": len(sample), "per_task": PER_TASK,
            "rule": f"smallest cap with fewer than {MAX_CUT_OFF:.0%} of replies cut off by the cap",
@@ -58,9 +64,17 @@ def main() -> None:
         }
         print(f"cap {cap}: cut off {100 * r['share_cut_off']:.0f}%, answer line in "
               f"{100 * np.mean(answered):.0f}%, mean {lengths.mean():.0f} tokens")
-    ok = [c for c in CAPS if out["caps"][str(c)]["share_cut_off"] < MAX_CUT_OFF]
-    out["chosen_cap"] = min(ok) if ok else max(CAPS)
+    shares = {c: out["caps"][str(c)]["share_cut_off"] for c in CAPS}
+    ok = [c for c in CAPS if shares[c] < MAX_CUT_OFF]
+    if ok:
+        out["chosen_cap"], out["rule_used"] = min(ok), "primary: smallest cap under the cut-off limit"
+    else:
+        floor = min(shares.values())
+        out["chosen_cap"] = min(c for c in CAPS if shares[c] <= floor + KNEE)
+        out["rule_used"] = ("fallback: no cap meets the limit because some replies never terminate; "
+                            "smallest cap within 1 point of the best cut-off share any cap reaches")
     out["rule_satisfied"] = bool(ok)
+    out["non_terminating_floor"] = min(shares.values())
     # Where the answer line sits, to show the extractor is not the thing failing
     worst = max(CAPS)
     r = G.generate(loaded, prompts, max_new_tokens=worst, batch_size=16, seed=0)
@@ -70,9 +84,14 @@ def main() -> None:
         "example_without_an_answer_line": next((c[:600] for c in r["completions"]
                                                 if V.extract_answer(c) is None), None)}
     (ROOT / "results").mkdir(exist_ok=True)
-    (ROOT / "results" / "length_calibration.json").write_text(json.dumps(out, indent=2) + "\n")
+    tag = model_id.split("/")[-1]
+    name = "length_calibration.json" if model_id == G.MODEL_ID else f"length_calibration_{tag}.json"
+    (ROOT / "results" / name).write_text(json.dumps(out, indent=2) + "\n")
     print("chosen cap:", out["chosen_cap"])
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", default=G.MODEL_ID)
+    main(ap.parse_args().model)

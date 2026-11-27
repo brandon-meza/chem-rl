@@ -18,7 +18,10 @@ import json
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PILOTS = sorted((ROOT / "results").glob("pilot_*.json"))
+# A pilot that was run under a setting later found to be wrong stays in results/ as evidence, with
+# "superseded" in its name, and must never feed this decision.
+PILOTS = sorted(p for p in (ROOT / "results").glob("pilot_*.json") if "superseded" not in p.name)
+SUPERSEDED = sorted(p.name for p in (ROOT / "results").glob("pilot_*superseded*.json"))
 
 
 def main() -> None:
@@ -41,6 +44,7 @@ def main() -> None:
     chosen = max(models, key=lambda m: (len(models[m]["tasks_kept"]), models[m]["overall_pass@1"]))
     detail = models[chosen]["kept_detail"]
     out = {
+        "pilots_ignored_as_superseded": SUPERSEDED,
         "rule": "keep a task if base pass@1 on validation is between 5% and 90% (docs/PROTOCOL.md, fixed "
                 "before any measurement)",
         "models_tried": models,

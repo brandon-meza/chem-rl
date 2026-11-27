@@ -105,7 +105,7 @@ def main(a: argparse.Namespace) -> None:
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--reward", choices=sorted(REWARDS), default="verified")
-    p.add_argument("--steps", type=int, default=500)
+    p.add_argument("--steps", type=int, default=250)   # fixed by the gate; see docs/PROTOCOL.md
     p.add_argument("--num-generations", type=int, default=8)
     p.add_argument("--max-completion-length", type=int, default=512)
     p.add_argument("--learning-rate", type=float, default=1e-5)
