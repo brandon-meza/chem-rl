@@ -1,0 +1,376 @@
+"""Render every results table and figure from the saved results files. No number is typed by hand.
+
+    python scripts/make_report.py
+
+Reads results/*.json, writes figures/*.png, and replaces the marked blocks in README.md. Anything whose
+inputs are missing is skipped and named in the output, so this can be run while the queue is still going.
+
+Figures
+-------
+1. `figures/training.png`   reward against step for the arm and both controls, and completion length
+                            underneath. Two panels, not two y-axes on one panel.
+2. `figures/pass_at_k.png`  pass@k and majority@k for the base model and the GRPO arm. The question is
+                            whether pass@1 rose while pass@k for large k did not: that would be
+                            sharpening what the base model could already sample, not new ability.
+3. `figures/per_task.png`   pass@1 per task with its bootstrap interval, against the guessing baseline.
+                            A dot-and-whisker rather than grouped bars: the interval is the point, and
+                            twenty bars with error bars on them would be unreadable. The two controls are
+                            drawn in grey because they are context for falsifying the result, not the
+                            subject of it; their numbers are in the tables all the same.
+
+Colour: the first slots of a categorical palette checked with the data-viz validator (light surface,
+adjacent pairs: lightness band, chroma floor, CVD separation worst 11.8, normal-vision worst 20.5 all
+pass; contrast against white warns below 3:1, which is why every figure is also a table in the README and
+every series is labelled directly). Series colour marks identity only; all text is in text ink.
+"""
+from __future__ import annotations
+
+import json
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from chem_rl import arms as A            # noqa: E402
+
+RESULTS = ROOT / "results"
+FIGURES = ROOT / "figures"
+
+# Validated categorical slots (light surface). Order is fixed and never cycled.
+SERIES = {"base": "#257de0", "sft": "#f47230", "grpo_verified": "#00b894"}
+GREY = "#9c9c9c"            # de-emphasis, for the two controls
+INK = "#191919"             # primary text
+INK2 = "#666666"            # secondary text and recessive axes
+SURFACE = "#ffffff"
+CONTROL_STYLE = {"grpo_random": ("s", GREY), "grpo_format_only": ("^", GREY)}
+# Both controls are grey, because both are context rather than the subject. They therefore need a second
+# encoding to be told apart: a marker shape where there are markers, a dash pattern where there are not.
+CONTROL_DASH = {"grpo_random": (0, (6, 3)), "grpo_format_only": (0, (1, 2))}
+LABEL = {"base": "base", "sft": "SFT", "grpo_verified": "GRPO (verified)",
+         "grpo_random": "control: random reward", "grpo_format_only": "control: format-only reward"}
+
+skipped: list[str] = []
+
+
+def read(name: str) -> dict | None:
+    path = RESULTS / name
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def pct(x: float | None) -> str:
+    return "-" if x is None else f"{100 * x:.1f}%"
+
+
+def style(ax) -> None:
+    """Recessive grid and axes, text in text ink, no box around the plot."""
+    ax.set_facecolor(SURFACE)
+    ax.grid(True, color="#e6e6e6", linewidth=0.8)
+    ax.set_axisbelow(True)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color("#cccccc")
+    ax.tick_params(colors=INK2, labelsize=9)
+    ax.xaxis.label.set_color(INK)
+    ax.yaxis.label.set_color(INK)
+    ax.title.set_color(INK)
+
+
+# --------------------------------------------------------------------------------------------------
+# 1. training curves
+# --------------------------------------------------------------------------------------------------
+
+def figure_training() -> list[str]:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    runs = {}
+    for arm in ("grpo_verified", "grpo_random", "grpo_format_only"):
+        reward = arm.removeprefix("grpo_")
+        if (r := read(f"grpo_{reward}_seed0.json")):
+            runs[arm] = r
+    if not runs:
+        skipped.append("figures/training.png (no grpo_*_seed0.json yet)")
+        return []
+
+    fig, (top, bottom) = plt.subplots(2, 1, figsize=(7.2, 6.0), sharex=True)
+    fig.patch.set_facecolor(SURFACE)
+    for arm, r in runs.items():
+        colour = SERIES.get(arm, GREY)
+        dash = CONTROL_DASH.get(arm, "solid")
+        steps = r["curves"]["step"]
+        top.plot(steps, r["curves"]["reward"], linewidth=2.0, color=colour, linestyle=dash,
+                 label=LABEL[arm])
+        length = [v for v in r["curves"]["completion_length"]]
+        if any(v is not None for v in length):
+            bottom.plot(steps, length, linewidth=2.0, color=colour, linestyle=dash, label=LABEL[arm])
+    top.set_ylabel("training reward")
+    top.set_title("GRPO training reward, and what the controls do with the same schedule", fontsize=11)
+    bottom.set_ylabel("completion length (tokens)")
+    bottom.set_xlabel("step")
+    cap = next(iter(runs.values()))["settings"]["max_completion_length"]
+    bottom.axhline(cap, color=INK2, linewidth=1.0, linestyle=(0, (4, 3)))
+    bottom.annotate(f"completion cap {cap}", xy=(0.99, cap), xycoords=("axes fraction", "data"),
+                    ha="right", va="bottom", fontsize=8, color=INK2)
+    for ax in (top, bottom):
+        style(ax)
+    top.legend(frameon=False, fontsize=9, labelcolor=INK)
+    fig.tight_layout()
+    FIGURES.mkdir(exist_ok=True)
+    fig.savefig(FIGURES / "training.png", dpi=200, facecolor=SURFACE)
+    plt.close(fig)
+    return sorted(runs)
+
+
+# --------------------------------------------------------------------------------------------------
+# 2. pass@k curves
+# --------------------------------------------------------------------------------------------------
+
+def figure_pass_at_k(split: str = "validation", n: int = 16) -> list[str]:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    curves = {}
+    for arm in ("base", "grpo_verified"):
+        if (r := read(f"score_{arm}_{split}_seed0_n{n}.json")):
+            curves[arm] = r
+    if not curves:
+        skipped.append(f"figures/pass_at_k.png (no score_*_{split}_seed0_n{n}.json yet)")
+        return []
+
+    fig, axes = plt.subplots(1, 2, figsize=(8.4, 3.8), sharey=True)
+    fig.patch.set_facecolor(SURFACE)
+    for ax, metric, title in zip(axes, ("pass@k", "majority@k"),
+                                 ("pass@k: can it ever get there?",
+                                  "majority@k: does voting help?")):
+        for arm, r in curves.items():
+            block = r["result"]["overall"]
+            ks = sorted((int(k) for k in block[metric]), key=int)
+            ax.plot(ks, [block[metric][str(k)] for k in ks], marker="o", markersize=5,
+                    linewidth=2.0, color=SERIES[arm], label=LABEL[arm])
+        ax.set_xscale("log", base=2)
+        ax.set_xlabel("k (samples per question)")
+        ax.set_title(title, fontsize=10)
+        # The guessing baseline applies to both panels: a vote cannot be judged against a different bar.
+        gb = curves[next(iter(curves))]["result"]["overall"]["guessing_baseline"]
+        ax.axhline(gb, color=INK2, linewidth=1.0, linestyle=(0, (4, 3)))
+        ax.annotate("guessing baseline", xy=(0.02, gb), xycoords=("axes fraction", "data"),
+                    xytext=(0, 4), textcoords="offset points", va="bottom", fontsize=8, color=INK2)
+        style(ax)
+    axes[0].set_ylabel("share of questions correct")
+    axes[0].legend(frameon=False, fontsize=9, labelcolor=INK, loc="upper left")
+    fig.tight_layout()
+    FIGURES.mkdir(exist_ok=True)
+    fig.savefig(FIGURES / "pass_at_k.png", dpi=200, facecolor=SURFACE)
+    plt.close(fig)
+    return sorted(curves)
+
+
+# --------------------------------------------------------------------------------------------------
+# 3. per-task pass@1 with intervals
+# --------------------------------------------------------------------------------------------------
+
+def figure_per_task(split: str = "validation") -> list[str]:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    scores = {arm: r for arm in A.ARMS if (r := read(f"score_{arm}_{split}_seed0.json"))}
+    if not scores:
+        skipped.append(f"figures/per_task.png (no score_*_{split}_seed0.json yet)")
+        return []
+
+    tasks = sorted(next(iter(scores.values()))["result"]["by_task"])
+    rows = tasks + ["overall"]
+    order = [a for a in A.ARMS if a in scores]
+    fig, ax = plt.subplots(figsize=(7.6, 0.85 * len(rows) + 2.0))
+    fig.patch.set_facecolor(SURFACE)
+    offsets = np.linspace(0.30, -0.30, len(order))
+
+    for row, name in enumerate(rows):
+        for arm, dy in zip(order, offsets):
+            block = (scores[arm]["result"]["overall"] if name == "overall"
+                     else scores[arm]["result"]["by_task"][name])
+            marker, colour = CONTROL_STYLE.get(arm, ("o", SERIES.get(arm, GREY)))
+            y = row + dy
+            ax.plot([block["ci_low"], block["ci_high"]], [y, y], linewidth=2.0, color=colour,
+                    solid_capstyle="round", alpha=0.9)
+            ax.plot([block["pass@1"]], [y], marker=marker, markersize=8, color=colour,
+                    linestyle="none", markeredgecolor=SURFACE, markeredgewidth=1.0,
+                    label=LABEL[arm] if row == 0 else None)
+        # The guessing baseline belongs to the task, not to an arm: one neutral tick per row.
+        gb = (scores[order[0]]["result"]["overall"] if name == "overall"
+              else scores[order[0]]["result"]["by_task"][name])["guessing_baseline"]
+        ax.plot([gb, gb], [row - 0.42, row + 0.42], color=INK2, linewidth=1.4,
+                linestyle=(0, (3, 2)))
+
+    # "overall" is an aggregate, not a fifth task: a hairline keeps it from reading as one.
+    ax.axhline(len(tasks) - 0.5, color="#dddddd", linewidth=1.0)
+    ax.set_yticks(range(len(rows)))
+    ax.set_yticklabels(rows, fontsize=9, color=INK)
+    ax.invert_yaxis()
+    ax.set_xlabel("pass@1 (greedy), with a 95% bootstrap interval over questions")
+    ax.set_xlim(0, max(0.6, max(
+        (scores[a]["result"]["by_task"][t]["ci_high"] for a in order for t in tasks), default=0.6) * 1.15))
+    ax.set_title(f"pass@1 per task on {split}, against the guessing baseline (dashed)", fontsize=11)
+    style(ax)
+    ax.grid(axis="y", visible=False)
+    # Below the figure, not inside the axes: inside, it sat on top of the "overall" row. Reserving the
+    # strip with tight_layout keeps the gap the same whatever the number of rows.
+    handles, labels = ax.get_legend_handles_labels()
+    fig.legend(handles, labels, frameon=False, fontsize=9, labelcolor=INK, ncol=3,
+               loc="lower center")
+    fig.tight_layout(rect=(0, 0.10, 1, 1))
+    FIGURES.mkdir(exist_ok=True)
+    fig.savefig(FIGURES / "per_task.png", dpi=200, facecolor=SURFACE)
+    plt.close(fig)
+    return sorted(scores)
+
+
+# --------------------------------------------------------------------------------------------------
+# tables
+# --------------------------------------------------------------------------------------------------
+
+def table_headline(split: str = "validation") -> list[str]:
+    scores = {arm: r for arm in A.ARMS if (r := read(f"score_{arm}_{split}_seed0.json"))}
+    if not scores:
+        skipped.append(f"the headline table (no score_*_{split}_seed0.json yet)")
+        return []
+    first = next(iter(scores.values()))["result"]
+    n = first["overall"]["n_questions"]
+    L = [f"### Every arm on {split} ({n} questions, greedy)", "",
+         "| Arm | pass@1 | 95% interval | Answer line | Above guessing baseline? |",
+         "|---|---|---|---|---|"]
+    for arm, r in scores.items():
+        o = r["result"]["overall"]
+        # "Above the baseline" means the whole interval is above it, not just the point estimate.
+        above = "yes" if o["ci_low"] > o["guessing_baseline"] else "no"
+        L.append(f"| {LABEL[arm]} | {pct(o['pass@1'])} | {pct(o['ci_low'])} to {pct(o['ci_high'])} | "
+                 f"{pct(o['share_with_an_answer_line'])} | {above} |")
+    gb = first["overall"]["guessing_baseline"]
+    L += ["", f"The guessing baseline on this question set is {pct(gb)}: what always giving the most "
+              "common answer scores. **Beating the base model and beating the guessing baseline are two "
+              "different claims**, and the last column is the second one.", ""]
+    return L
+
+
+def table_per_task(split: str = "validation") -> list[str]:
+    scores = {arm: r for arm in A.ARMS if (r := read(f"score_{arm}_{split}_seed0.json"))}
+    if not scores:
+        return []
+    tasks = sorted(next(iter(scores.values()))["result"]["by_task"])
+    L = [f"### Per task on {split}", "",
+         "| Task | Guessing baseline | " + " | ".join(LABEL[a] for a in scores if a in LABEL) + " |",
+         "|---" * (2 + len(scores)) + "|"]
+    for task in tasks:
+        gb = next(iter(scores.values()))["result"]["by_task"][task]["guessing_baseline"]
+        cells = [pct(scores[a]["result"]["by_task"][task]["pass@1"]) for a in scores]
+        L.append(f"| `{task}` | {pct(gb)} | " + " | ".join(cells) + " |")
+    L.append("")
+    return L
+
+
+def table_comparisons(split: str = "validation") -> list[str]:
+    c = read(f"comparisons_{split}.json")
+    if not c or not c["comparisons"]:
+        skipped.append(f"the comparison table (no comparisons_{split}.json yet)")
+        return []
+    L = ["### Paired comparisons", "",
+         "| Comparison | What it asks | Difference in pass@1 | 95% interval | Reading |",
+         "|---|---|---|---|---|"]
+    for name, v in c["comparisons"].items():
+        L.append(f"| {LABEL.get(v['arm'], v['arm'])} vs {LABEL.get(v['reference'], v['reference'])} "
+                 f"| {v['purpose']} | {100 * v['difference']:+.1f} pp | "
+                 f"{100 * v['ci_low']:+.1f} to {100 * v['ci_high']:+.1f} pp | {v['verdict']} |")
+    L += ["", "Every comparison is paired on the same questions in the same order, and "
+              "`scripts/compare_arms.py` asserts that before subtracting. An interval that crosses zero "
+              "is reported as no difference measured.", ""]
+    spread = c.get("seed_spread", {}).get("grpo_verified")
+    if spread and spread.get("n_seeds", 0) > 1:
+        L += [f"The GRPO arm was run with {spread['n_seeds']} seeds: pass@1 "
+              + ", ".join(f"{pct(v)}" for v in spread["pass@1_by_seed"].values())
+              + f" (spread {100 * spread['pass@1_spread']:.1f} pp). A difference smaller than that "
+                "spread is not a result.", ""]
+    elif spread and spread.get("n_seeds") == 1:
+        L += ["The GRPO arm has one seed scored so far, so its run-to-run spread is unmeasured.", ""]
+    return L
+
+
+def table_cost() -> list[str]:
+    rows = []
+    if (s := read("sft_seed0.json")):
+        c = s["collection"]
+        rows.append(("rejection sampling", f"{c['prompts_tried']:,} questions x "
+                                           f"{c['samples_per_prompt']} samples",
+                     f"{c['collect_seconds'] / 3600:.2f} h",
+                     f"kept {c['kept_examples']:,} ({pct(c['keep_rate'])})"))
+        t = s["training"]
+        rows.append(("SFT on what was kept", f"{t['examples']:,} examples, {t['epochs']:g} epochs",
+                     f"{t['train_seconds'] / 3600:.2f} h", f"peak {t['peak_memory_gb']:.1f} GB"))
+    for arm in ("grpo_verified", "grpo_random", "grpo_format_only"):
+        if (g := read(f"grpo_{arm.removeprefix('grpo_')}_seed0.json")):
+            st, co = g["settings"], g["cost"]
+            rows.append((LABEL[arm], f"{st['steps']} steps x {st['num_generations']} generations",
+                         f"{co['train_seconds'] / 3600:.2f} h",
+                         f"{co['seconds_per_step']:.1f} s/step, peak {co['peak_memory_gb']:.1f} GB"))
+    if not rows:
+        skipped.append("the cost table")
+        return []
+    L = ["### What it cost", "", "| Step | Size | GPU time | Notes |", "|---|---|---|---|"]
+    L += [f"| {a} | {b} | {c} | {d} |" for a, b, c, d in rows]
+    total = sum(float(c.split()[0]) for _, _, c, _ in rows)
+    L += ["", f"{total:.1f} GPU-hours on one 16 GB consumer card, bf16 and LoRA throughout. "
+              "Generation during training is plain `transformers`; vLLM was not needed and is recorded "
+              "as untested.", ""]
+    return L
+
+
+def table_audit(split: str = "validation") -> list[str]:
+    audits = {arm: r for arm in A.ARMS
+              if (r := read(f"audit_{arm}_{split}_seed0.json"))}
+    if not audits:
+        skipped.append("the reward-hacking table")
+        return []
+    L = ["### Reward-hacking audit", "",
+         "| Arm | Most common answer | Its share | Right this often | Always one answer? | "
+         "Several answer lines |", "|---|---|---|---|---|---|"]
+    for arm, r in audits.items():
+        o = r["overall"]
+        L.append(f"| {LABEL[arm]} | `{o['most_common_answer']}` | {pct(o['most_common_answer_share'])} "
+                 f"| {pct(o['most_common_answer_is_right_this_often'])} "
+                 f"| {'yes' if o['always_the_same_answer'] else 'no'} "
+                 f"| {o['format_exploits']['several_answer_lines']} |")
+    L += ["", "Read from the same replies the scores were computed from, not a fresh sample. At least 30 "
+              "replies per arm were also read by hand; they are kept in the audit files.", ""]
+    return L
+
+
+def inject(marker: str, body: list[str]) -> bool:
+    if not body:
+        return False
+    readme = ROOT / "README.md"
+    text = readme.read_text()
+    a, b = f"<!-- BEGIN {marker} -->", f"<!-- END {marker} -->"
+    if a not in text or b not in text:
+        print(f"README has no {marker} markers; printing instead")
+        print("\n".join(body))
+        return False
+    readme.write_text(text.split(a)[0] + a + "\n" + "\n".join(body) + b + text.split(b)[1])
+    return True
+
+
+def main() -> None:
+    drew = {"training": figure_training(), "pass_at_k": figure_pass_at_k(),
+            "per_task": figure_per_task()}
+    body = (table_headline() + table_per_task() + table_comparisons() + table_audit() + table_cost())
+    wrote = inject("RESULTS", body)
+    print(json.dumps({"figures": {k: v for k, v in drew.items() if v},
+                      "readme_results_block_written": wrote,
+                      "skipped_because_inputs_are_missing": skipped}, indent=2))
+
+
+if __name__ == "__main__":
+    main()
