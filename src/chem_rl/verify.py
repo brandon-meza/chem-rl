@@ -110,6 +110,20 @@ def parse_for_item(item: Item, answer_text: str):
     raise ValueError(item.answer_type)
 
 
+def canonical_key(item: Item, answer_text: str) -> str | None:
+    """A hashable form of a parsed answer, so equivalent answers group together.
+
+    "H8C9O4" and "C9H8O4" give the same key, and so do "three" and "3". Used for correctness and for
+    majority voting, which must count equivalent answers as one.
+    """
+    parsed = parse_for_item(item, answer_text)
+    if parsed is None:
+        return None
+    if isinstance(parsed, dict):
+        return ";".join(f"{el}:{n}" for el, n in sorted(parsed.items()))
+    return str(parsed)
+
+
 def format_reward(item: Item, reply: str) -> float:
     """1.0 if the reply ends with an answer line that parses as the right kind of answer."""
     answer_text = extract_answer(reply)
@@ -123,10 +137,10 @@ def correctness_reward(item: Item, reply: str) -> float:
     answer_text = extract_answer(reply)
     if answer_text is None:
         return 0.0
-    got = parse_for_item(item, answer_text)
+    got = canonical_key(item, answer_text)
     if got is None:
         return 0.0
-    return 1.0 if got == parse_for_item(item, item.answer) else 0.0
+    return 1.0 if got == canonical_key(item, item.answer) else 0.0
 
 
 def is_correct(item: Item, reply: str) -> bool:
