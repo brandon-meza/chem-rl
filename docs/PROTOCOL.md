@@ -1,0 +1,103 @@
+# Protocol
+
+Fixed before any model was run. Committed before the training code existed; check `git log`.
+Anything decided after a model run is written in the change log at the bottom, with the reason.
+
+## The question
+A small language model can be improved on tasks where a program can check the answer. Chemistry questions
+about a SMILES string are such tasks: RDKit computes the answer, so the reward needs no human and no larger
+model. The question here is narrow and answerable:
+
+**Does reinforcement learning with a verifiable reward (GRPO) make a 0.6B model better at these questions
+than supervised fine-tuning on its own correct samples, and is any gain more than sharpening what the base
+model could already sample?**
+
+The last part matters: if pass@k for large k is unchanged while pass@1 rises, the model learned to pick its
+existing good answers more often, not to solve more problems. Both outcomes are reported.
+
+## Data
+- Molecules: the MOSES benchmark training split (MIT licence, Polykovskiy et al.), as shipped inside the
+  `molsets` package. Nothing is downloaded and nothing is redistributed. 60,000 molecules are read in file
+  order and canonicalised by RDKit; `results/dataset_audit.json` records the SHA-256 digest of the exact
+  list used.
+- Split: by **Bemis-Murcko scaffold**, assigned from a SHA-256 bucket of the scaffold SMILES, so the split
+  depends on neither the data order nor a seed. 10% of scaffolds to test, 10% to validation, the rest to
+  training. A scaffold never appears in two splits, and the audit asserts it. Molecules with no ring system
+  have an empty scaffold; they are kept in training only, and counted.
+- Questions: up to 500 per task per split. **No single answer may take more than 40% of a task's
+  questions** (`MAX_ANSWER_SHARE`). Without that cap, "how many stereocentres" is 82% zeros, and a model
+  that always answers 0 scores 82% without learning anything. The achieved share is reported for every
+  task as the **guessing baseline**, and every result table shows it next to the model's score.
+- The four candidates of the multiple-choice task come from the same split, so no molecule crosses a split.
+
+## Tasks
+Seven types, answers computed by RDKit: molecular formula, ring count, aromatic-ring count, hydrogen-bond
+donors, hydrogen-bond acceptors, tetrahedral stereocentre count, and "which of these four molecules has the
+highest Crippen logP". Definitions are in the module docstring of `src/chem_rl/tasks.py` and cannot change
+once a model has been run.
+
+A choice question is only used if the highest Crippen logP beats the second highest by at least 0.5, so the
+answer never depends on the third decimal place of an estimate.
+
+## The reward
+`src/chem_rl/verify.py` is the reward, and it is the same code for every arm.
+- **Extraction:** the reply must end with a line `Answer: <...>`; the last such line counts. `\boxed{...}`
+  is also accepted.
+- **Normalisation:** integers accept digits, number words, a decimal zero and a trailing unit word;
+  formulas are compared as element multisets after removing spaces and LaTeX subscripts, case-sensitive,
+  and a formula written with a charge is rejected (plain-text charges are ambiguous and every molecule here
+  is neutral); a choice accepts a letter or the chosen molecule written out in full.
+- **Two rewards, reported separately:** `format_reward` (a parsable answer line of the right kind) and
+  `correctness_reward` (the answer RDKit computes). The training reward is their sum with correctness
+  weighted higher; the exact weights are recorded in the run's results file.
+- The build asserts that the verifier accepts the stored answer of **every** question in the dataset.
+
+## Task inclusion rule (decided now, applied after the zero-shot pilot)
+After the base model is measured zero-shot on **validation** (never test), a task is kept only if base
+pass@1 is between 5% and 90%. A task below 5% gives reinforcement learning almost no signal to start from;
+a task above 90% has no room to improve. Dropped tasks are named in the README with their pilot scores.
+
+## Arms
+1. **Base, zero-shot.** Qwen3-0.6B-Instruct, with thinking disabled, greedy for pass@1 and sampled for the
+   pass@k curves.
+2. **Rejection-sampling fine-tuning.** Sample from the base model on training questions, keep only replies
+   the verifier marks correct, LoRA-fine-tune on those. No external model and no API is used anywhere.
+3. **GRPO** (TRL), LoRA, from the base model, with the verifier as the reward.
+
+Controls that will be reported whether or not they look good:
+- **Random-reward GRPO:** identical schedule, reward drawn independently of the answer. Spurious gains from
+  random or format-only rewards are documented in the literature for Qwen models, so this control decides
+  whether any gain here is real.
+- **Format-only reward:** reward the answer line, ignore correctness.
+
+## Metrics
+- **pass@1** with a 10,000-resample bootstrap confidence interval over questions, per task and per split.
+- **Paired comparisons** between arms on the same questions, with a bootstrap CI of the difference; a
+  comparison whose CI crosses zero is reported as "no difference measured".
+- **pass@k** with the unbiased estimator and **majority-vote@k** for k = 1 … 64, base against GRPO.
+- **Best-of-N using the verifier**, reported as an **oracle upper bound** and labelled as such, because the
+  verifier is the training reward and would not be available for an unseen task.
+- **Response length** over training, to see length inflation.
+- The **guessing baseline** of every task, next to every score.
+
+## Compute and stopping rules
+- One consumer GPU (16 GB, sm_120), bf16, LoRA. The whole project is budgeted at about 24 GPU-hours; if the
+  feasibility gate shows that budget cannot cover three seeds, the GRPO arm runs with one seed and the
+  README says one seed.
+- A GRPO run stops at a step count fixed after the feasibility gate, not when the score looks good.
+- Checkpoints are chosen on **validation** pass@1 only. The **test** split is scored once per arm, at the
+  end.
+
+## Reward-hacking audit
+For every trained arm: read at least 30 sampled replies by hand; measure the rate of always giving the same
+answer, compare the answer distribution with the truth distribution, measure reply length, and look for
+format exploits (for example several `Answer:` lines, or restating the question). One failure case is
+written up in the README.
+
+## What would make the result invalid
+Changing the prompt or the verifier between arms; choosing a checkpoint on test; dropping a task after
+seeing test results; comparing arms on different questions. If any of these happens, it goes in the change
+log below and the affected claim is withdrawn.
+
+## Change log
+- (none yet)
