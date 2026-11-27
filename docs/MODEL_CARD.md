@@ -63,11 +63,15 @@ Paired comparisons on the test split, pre-registered verifier:
 
 The comparison the project exists to make, GRPO against SFT on the same questions: +1.4 pp [-2.4, +5.1] - **no difference measured**.
 
+Control: format-only reward (post hoc): +13.6 pp [+10.0, +17.4] against the base model - the arm scores higher.
+
 **Read with the answer format ignored (test, post hoc):**
 
 - SFT vs base: +3.0 pp [-0.8, +6.6] - no difference measured.
 - GRPO (verified) vs base: +2.2 pp [-1.5, +6.0] - no difference measured.
 - GRPO (verified) vs SFT: -0.8 pp [-4.5, +3.1] - no difference measured.
+- control: format-only reward (post hoc) vs base: +1.4 pp [-2.4, +5.2] - no difference measured.
+- GRPO (verified) vs control: format-only reward (post hoc): +0.9 pp [-2.8, +4.6] - no difference measured.
 
 The adapters mostly learned to write a readable answer line. Do not use them as a chemistry model.
 <!-- END CARD_RESULTS -->

@@ -232,11 +232,85 @@
      8
     ]
    ]
+  },
+  "grpo_format_only": {
+   "overall": {
+    "n": 800,
+    "strict_pass@1": 0.2913,
+    "fixed_pass@1": 0.295,
+    "lenient_pass@1": 0.2975,
+    "gain_from_reading_leniently": 0.0062,
+    "share_with_an_answer_line": 0.99,
+    "share_strictly_parsable": 0.9812,
+    "share_leniently_parsable": 0.99,
+    "strict_accuracy_among_parsable": 0.2968,
+    "lenient_ci_low": 0.2662,
+    "lenient_ci_high": 0.3287
+   },
+   "by_task": {
+    "aromatic_ring_count": {
+     "n": 200,
+     "strict_pass@1": 0.415,
+     "fixed_pass@1": 0.415,
+     "lenient_pass@1": 0.415,
+     "gain_from_reading_leniently": 0.0,
+     "share_with_an_answer_line": 1.0,
+     "share_strictly_parsable": 1.0,
+     "share_leniently_parsable": 1.0,
+     "strict_accuracy_among_parsable": 0.415
+    },
+    "hba": {
+     "n": 200,
+     "strict_pass@1": 0.24,
+     "fixed_pass@1": 0.245,
+     "lenient_pass@1": 0.245,
+     "gain_from_reading_leniently": 0.005,
+     "share_with_an_answer_line": 0.99,
+     "share_strictly_parsable": 0.985,
+     "share_leniently_parsable": 0.99,
+     "strict_accuracy_among_parsable": 0.2437
+    },
+    "hbd": {
+     "n": 200,
+     "strict_pass@1": 0.265,
+     "fixed_pass@1": 0.275,
+     "lenient_pass@1": 0.285,
+     "gain_from_reading_leniently": 0.02,
+     "share_with_an_answer_line": 0.97,
+     "share_strictly_parsable": 0.94,
+     "share_leniently_parsable": 0.97,
+     "strict_accuracy_among_parsable": 0.2819
+    },
+    "logp_choice": {
+     "n": 200,
+     "strict_pass@1": 0.245,
+     "fixed_pass@1": 0.245,
+     "lenient_pass@1": 0.245,
+     "gain_from_reading_leniently": 0.0,
+     "share_with_an_answer_line": 1.0,
+     "share_strictly_parsable": 1.0,
+     "share_leniently_parsable": 1.0,
+     "strict_accuracy_among_parsable": 0.245
+    }
+   },
+   "why_strict_failed_to_read_the_answer": {
+    "no answer line at all": 8,
+    "verifier bug: a header swallowed the answer line (it may also be decorated)": 4,
+    "model copied the template's angle brackets": 3
+   },
+   "fixed_lost_a_strictly_correct_answer": 0,
+   "still_unreadable_after_lenient_reading": [
+    [
+     "<no answer line>",
+     8
+    ]
+   ]
   }
  },
  "comparisons": {
   "sft_vs_base": {
    "purpose": "did training on its own correct replies help at all?",
+   "arm_scored_on_test_post_hoc": false,
    "strict": {
     "difference": 0.1338,
     "ci_low": 0.0988,
@@ -258,6 +332,7 @@
   },
   "grpo_verified_vs_base": {
    "purpose": "did GRPO with a verified reward help at all?",
+   "arm_scored_on_test_post_hoc": false,
    "strict": {
     "difference": 0.1475,
     "ci_low": 0.1125,
@@ -279,6 +354,7 @@
   },
   "grpo_verified_vs_sft": {
    "purpose": "THE QUESTION: is GRPO better than SFT on the same verified signal?",
+   "arm_scored_on_test_post_hoc": false,
    "strict": {
     "difference": 0.0138,
     "ci_low": -0.0238,
@@ -295,6 +371,50 @@
     "difference": -0.0075,
     "ci_low": -0.045,
     "ci_high": 0.0312,
+    "verdict": "no difference measured"
+   }
+  },
+  "grpo_format_only_vs_base": {
+   "purpose": "CONTROL: paying only for the answer line should not teach chemistry",
+   "arm_scored_on_test_post_hoc": true,
+   "strict": {
+    "difference": 0.1363,
+    "ci_low": 0.1,
+    "ci_high": 0.1737,
+    "verdict": "the arm scores higher"
+   },
+   "fixed": {
+    "difference": 0.1025,
+    "ci_low": 0.065,
+    "ci_high": 0.1412,
+    "verdict": "the arm scores higher"
+   },
+   "lenient": {
+    "difference": 0.0138,
+    "ci_low": -0.0238,
+    "ci_high": 0.0525,
+    "verdict": "no difference measured"
+   }
+  },
+  "grpo_verified_vs_grpo_format_only": {
+   "purpose": "POST HOC: is the verified gain bigger than the format-only gain?",
+   "arm_scored_on_test_post_hoc": true,
+   "strict": {
+    "difference": 0.0112,
+    "ci_low": -0.0262,
+    "ci_high": 0.0488,
+    "verdict": "no difference measured"
+   },
+   "fixed": {
+    "difference": 0.0112,
+    "ci_low": -0.0262,
+    "ci_high": 0.0488,
+    "verdict": "no difference measured"
+   },
+   "lenient": {
+    "difference": 0.0088,
+    "ci_low": -0.0275,
+    "ci_high": 0.0462,
     "verdict": "no difference measured"
    }
   }

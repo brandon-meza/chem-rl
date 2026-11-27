@@ -252,3 +252,20 @@ The overall guessing baseline was the share of the single most common answer poo
 tasks, which is not a strategy anyone would use: a guesser knows which task it is answering. The overall
 baseline is now the question-weighted mean of the per-task baselines. The per-task baselines are
 unchanged. This raises the bar every arm is compared against; it lowers no score.
+
+**2026-11-28 — the format-only control is also scored on test, as a post-hoc analysis.** The entry above
+says this control was not added to the test split, because the choice would be made after seeing
+validation. After the three pre-registered test scores were recorded, it was added anyway, labelled post
+hoc, to check one thing on held-out questions: whether the verified GRPO arm does better than a reward
+that never checks the value. It was scored once, with the same script, questions and settings as the other
+test arms. The three pre-registered test scores and their comparisons are unchanged. Every table and file
+that uses this score marks it post hoc (`compare_arms.py`, `is_post_hoc`). The random-reward control is
+not scored on test.
+
+**2026-11-28 — the audit keeps 32 replies per arm for reading by hand, not 28.** The audit script split
+its minimum of 30 replies evenly over the four tasks with integer division (30 // 4 = 7 each), so it kept
+28, and its own field `meets_the_protocol_minimum_of_30` said false. It now rounds up (8 per task, 32 in
+all). Only the hand-read sample changes; every audit statistic is computed over all replies and is
+unchanged. The audit files also now carry the post-hoc reading of each reply beside the diagnostic
+classification, because that classification trusts any answer line and so calls `Answer: <0>` a wrong
+answer even when the value 0 is right.

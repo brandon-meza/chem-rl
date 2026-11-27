@@ -33,6 +33,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from chem_rl import arms as A            # noqa: E402
 from chem_rl import diagnose as D        # noqa: E402
+from chem_rl import sensitivity as S     # noqa: E402
 from chem_rl import verify as V          # noqa: E402
 from chem_rl.tasks import Item           # noqa: E402
 
@@ -96,6 +97,14 @@ def audit_block(group: list[tuple[Item, str]]) -> dict:
             "identical_to_another_reply": len(group) - len({r for _, r in group}),
         },
         "why_the_replies_failed": dict(reasons.most_common()),
+        "why_the_replies_failed_reads_like_this": (
+            "the diagnostic reader of diagnose.py, fixed before any score. It trusts any answer line, so "
+            "a right value inside decoration (`Answer: <0>`) or under a `### Final Answer:` header counts "
+            "as 'wrong answer' here. The post-hoc reading below, and results/format_sensitivity_*.json, "
+            "count those as right."),
+        "post_hoc_reading_correct": {
+            "fixed": round(float(np.mean([S.fixed_correct(it, r) for it, r in group])), 4),
+            "lenient": round(float(np.mean([S.lenient_correct(it, r) for it, r in group])), 4)},
     }
 
 
@@ -114,7 +123,8 @@ def main(a: argparse.Namespace) -> None:
 
     # Replies kept in full for the hand read: spread across tasks, and both failures and successes.
     rng = np.random.default_rng(a.seed)
-    per_task = max(1, a.read // max(1, len({it.task for it, _ in pairs})))
+    # Rounded UP: 30 // 4 tasks gave 7 each, 28 in all, below the protocol's minimum of 30.
+    per_task = max(1, -(-a.read // max(1, len({it.task for it, _ in pairs}))))
     chosen: list[int] = []
     for task in sorted({it.task for it, _ in pairs}):
         idx = [i for i, (it, _) in enumerate(pairs) if it.task == task]
@@ -125,6 +135,8 @@ def main(a: argparse.Namespace) -> None:
             "task": item.task, "question": item.question, "true_answer": item.answer,
             "extracted_answer": V.extract_answer(reply),
             "classification": D.split_the_failure(item, reply),
+            "correct_under_post_hoc_reading": {"fixed": S.fixed_correct(item, reply),
+                                               "lenient": S.lenient_correct(item, reply)},
             "reply": reply[:KEEP_CHARS],
             "reply_was_truncated_in_this_record": len(reply) > KEEP_CHARS})
     out["n_replies_read_by_hand"] = len(out["replies_read_by_hand"])

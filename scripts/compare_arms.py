@@ -35,6 +35,14 @@ PAIRS = [
     ("grpo_verified", "grpo_random", "is the verified gain bigger than the spurious-reward gain?"),
 ]
 
+# The arms docs/PROTOCOL.md fixed for the test split before any score existed. Any other arm scored on
+# test was added after validation had been seen, so every comparison that uses it is labelled post hoc.
+PRE_REGISTERED_TEST_ARMS = {"base", "sft", "grpo_verified"}
+
+
+def is_post_hoc(split: str, *arms: str) -> bool:
+    return split == "test" and any(a not in PRE_REGISTERED_TEST_ARMS for a in arms)
+
 
 def load(split: str, arm: str, seed: int = 0) -> dict | None:
     path = ROOT / "results" / f"score_{arm}_{split}_seed{seed}.json"
@@ -100,6 +108,7 @@ def main(split: str, seed: int) -> None:
         gb = M.task_aware_guessing_baseline(s["result"])
         out["per_arm"][arm] = {
             "what_this_arm_is": s["what_this_arm_is"], "is_a_control": s["is_a_control"],
+            "post_hoc": is_post_hoc(split, arm),
             "pass@1": o["pass@1"], "ci_low": o["ci_low"], "ci_high": o["ci_high"],
             # Task-aware: each task's most common answer (docs/PROTOCOL.md change log, 2026-11-28).
             "guessing_baseline": gb,
@@ -117,14 +126,17 @@ def main(split: str, seed: int) -> None:
         if arm not in scored or ref not in scored:
             out["skipped"][f"{arm}_vs_{ref}"] = "one of the two arms is not scored yet"
             continue
-        out["comparisons"][f"{arm}_vs_{ref}"] = paired(
-            scored[arm]["result"], scored[ref]["result"], arm, ref, purpose)
+        c = paired(scored[arm]["result"], scored[ref]["result"], arm, ref, purpose)
+        c["post_hoc"] = is_post_hoc(split, arm, ref)
+        if c["post_hoc"]:
+            c["purpose"] = "POST HOC on test (arm added after validation): " + purpose
+        out["comparisons"][f"{arm}_vs_{ref}"] = c
 
     (ROOT / "results").mkdir(exist_ok=True)
     (ROOT / "results" / f"comparisons_{split}.json").write_text(json.dumps(out, indent=2) + "\n")
     for name, c in out["comparisons"].items():
         print(f"{name}: {c['difference']:+.4f} [{c['ci_low']:+.4f}, {c['ci_high']:+.4f}]  "
-              f"{c['verdict']}")
+              f"{c['verdict']}" + ("  (POST HOC)" if c["post_hoc"] else ""))
     for arm, s in out["seed_spread"].items():
         if s["n_seeds"] > 1:
             print(f"{arm}: {s['n_seeds']} seeds, pass@1 {s['pass@1_min']}-{s['pass@1_max']} "

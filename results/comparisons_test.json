@@ -3,11 +3,11 @@
   "seed_compared": 0,
   "arms_scored": [
     "base",
+    "grpo_format_only",
     "grpo_verified",
     "sft"
   ],
   "arms_not_scored_yet": [
-    "grpo_format_only",
     "grpo_random"
   ],
   "pairing_rule": "paired on the same questions in the same order; the script asserts it",
@@ -26,9 +26,14 @@
     },
     "grpo_format_only": {
       "arm": "grpo_format_only",
-      "seeds_scored": [],
-      "pass@1_by_seed": {},
-      "n_seeds": 0
+      "seeds_scored": [
+        "0"
+      ],
+      "pass@1_by_seed": {
+        "0": 0.2913
+      },
+      "n_seeds": 1,
+      "caveat": "one seed only: the run-to-run spread of this arm is unmeasured, so a difference of this size cannot be separated from training variance"
     },
     "grpo_random": {
       "arm": "grpo_random",
@@ -63,6 +68,7 @@
     "base": {
       "what_this_arm_is": "the untrained model, zero-shot",
       "is_a_control": false,
+      "post_hoc": false,
       "pass@1": 0.155,
       "ci_low": 0.13,
       "ci_high": 0.18,
@@ -98,9 +104,49 @@
         }
       }
     },
+    "grpo_format_only": {
+      "what_this_arm_is": "CONTROL: GRPO paying only for a parsable answer line, chemistry ignored",
+      "is_a_control": true,
+      "post_hoc": true,
+      "pass@1": 0.2913,
+      "ci_low": 0.26,
+      "ci_high": 0.3225,
+      "guessing_baseline": 0.3475,
+      "guessing_baseline_pooled_not_used": 0.2087,
+      "beats_guessing_baseline_point_estimate": false,
+      "ci_above_guessing_baseline": false,
+      "share_with_an_answer_line": 0.99,
+      "by_task": {
+        "aromatic_ring_count": {
+          "pass@1": 0.415,
+          "ci_low": 0.345,
+          "ci_high": 0.485,
+          "guessing_baseline": 0.415
+        },
+        "hba": {
+          "pass@1": 0.24,
+          "ci_low": 0.18,
+          "ci_high": 0.3,
+          "guessing_baseline": 0.305
+        },
+        "hbd": {
+          "pass@1": 0.265,
+          "ci_low": 0.205,
+          "ci_high": 0.33,
+          "guessing_baseline": 0.39
+        },
+        "logp_choice": {
+          "pass@1": 0.245,
+          "ci_low": 0.185,
+          "ci_high": 0.305,
+          "guessing_baseline": 0.28
+        }
+      }
+    },
     "grpo_verified": {
       "what_this_arm_is": "GRPO with the verifier as the reward (correctness + 0.2 x format)",
       "is_a_control": false,
+      "post_hoc": false,
       "pass@1": 0.3025,
       "ci_low": 0.2712,
       "ci_high": 0.335,
@@ -139,6 +185,7 @@
     "sft": {
       "what_this_arm_is": "rejection-sampling SFT: LoRA on the model's own replies that the verifier marked correct",
       "is_a_control": false,
+      "post_hoc": false,
       "pass@1": 0.2888,
       "ci_low": 0.2575,
       "ci_high": 0.32,
@@ -188,7 +235,8 @@
       "crosses_zero": false,
       "verdict": "the arm scores higher",
       "n_questions": 800,
-      "resamples": 10000
+      "resamples": 10000,
+      "post_hoc": false
     },
     "grpo_verified_vs_base": {
       "purpose": "did GRPO with a verified reward help at all?",
@@ -202,7 +250,8 @@
       "crosses_zero": false,
       "verdict": "the arm scores higher",
       "n_questions": 800,
-      "resamples": 10000
+      "resamples": 10000,
+      "post_hoc": false
     },
     "grpo_verified_vs_sft": {
       "purpose": "THE QUESTION: is GRPO better than SFT on the same verified signal?",
@@ -216,12 +265,27 @@
       "crosses_zero": true,
       "verdict": "no difference measured",
       "n_questions": 800,
-      "resamples": 10000
+      "resamples": 10000,
+      "post_hoc": false
+    },
+    "grpo_format_only_vs_base": {
+      "purpose": "POST HOC on test (arm added after validation): CONTROL: paying only for the answer line should not teach chemistry",
+      "arm": "grpo_format_only",
+      "reference": "base",
+      "arm_pass@1": 0.2913,
+      "reference_pass@1": 0.155,
+      "difference": 0.1363,
+      "ci_low": 0.1,
+      "ci_high": 0.1737,
+      "crosses_zero": false,
+      "verdict": "the arm scores higher",
+      "n_questions": 800,
+      "resamples": 10000,
+      "post_hoc": true
     }
   },
   "skipped": {
     "grpo_random_vs_base": "one of the two arms is not scored yet",
-    "grpo_format_only_vs_base": "one of the two arms is not scored yet",
     "grpo_verified_vs_grpo_random": "one of the two arms is not scored yet"
   }
 }

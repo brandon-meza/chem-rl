@@ -23,9 +23,10 @@ Each comparison is read three ways from the same saved replies: *as pre-register
 | SFT vs base | +13.4 pp (+9.9 to +16.9); the arm scores higher | +11.0 pp (+7.4 to +14.6); the arm scores higher | +3.0 pp (-0.8 to +6.6); no difference measured |
 | GRPO (verified) vs base | +14.8 pp (+11.2 to +18.2); the arm scores higher | +11.4 pp (+7.8 to +15.0); the arm scores higher | +2.2 pp (-1.5 to +6.0); no difference measured |
 | GRPO (verified) vs SFT | +1.4 pp (-2.4 to +5.1); no difference measured | +0.4 pp (-3.4 to +4.2); no difference measured | -0.8 pp (-4.5 to +3.1); no difference measured |
+| control: format-only reward (post hoc) vs base | +13.6 pp (+10.0 to +17.4); the arm scores higher | +10.2 pp (+6.5 to +14.1); the arm scores higher | +1.4 pp (-2.4 to +5.2); no difference measured |
+| GRPO (verified) vs control: format-only reward (post hoc) | +1.1 pp (-2.6 to +4.9); no difference measured | +1.1 pp (-2.6 to +4.9); no difference measured | +0.9 pp (-2.8 to +4.6); no difference measured |
 
-**Every gain over the base model measured by the pre-registered verifier disappears once the answer format is ignored.** What training taught, in this experiment, is to write an answer line the verifier can read. It did not measurably teach the chemistry.
- The base model's answer line was readable in 52.1% of its replies; see the format table below for every arm.
+**Every gain over the base model measured by the pre-registered verifier disappears once the answer format is ignored.** What training taught, in this experiment, is to write an answer line the verifier can read. It did not measurably teach the chemistry. Against the format-only control, whose reward never checks the value, GRPO differs by +1.1 pp even by the pre-registered measure: no difference was measured (post hoc: this control was added to the test split after validation). The base model's answer line was readable in 52.1% of its replies; see the format table below for every arm.
 
 ### Every arm on test (800 questions, greedy, pre-registered verifier)
 
@@ -34,8 +35,9 @@ Each comparison is read three ways from the same saved replies: *as pre-register
 | base | 15.5% | 13.0% to 18.0% | 95.2% | 52.1% | no |
 | SFT | 28.9% | 25.8% to 32.0% | 97.0% | 88.9% | no |
 | GRPO (verified) | 30.2% | 27.1% to 33.5% | 99.0% | 97.9% | no |
+| control: format-only reward (post hoc) | 29.1% | 26.0% to 32.2% | 99.0% | 98.1% | no |
 
-The guessing baseline on this question set is 34.8%: what always giving each task's most common answer scores. **Beating the base model and beating the guessing baseline are two different claims**, and the last column is the second one. *Readable* means the verifier could parse the answer line; *has an answer line* counts `Answer: <0>` too. Scored once per arm; the arms are the three fixed in advance.
+The guessing baseline on this question set is 34.8%: what always giving each task's most common answer scores. **Beating the base model and beating the guessing baseline are two different claims**, and the last column is the second one. *Readable* means the verifier could parse the answer line; *has an answer line* counts `Answer: <0>` too. Scored once per arm. Base, SFT and GRPO were fixed in advance; control: format-only reward was added after the validation scores were seen, so it is marked post hoc.
 
 ### How much of each score is answer format (test, post hoc)
 
@@ -44,6 +46,7 @@ The guessing baseline on this question set is 34.8%: what always giving each tas
 | base | 15.5% | 19.2% | 28.4% | 52.1% | 29.7% |
 | SFT | 28.9% | 30.2% | 31.4% | 88.9% | 32.5% |
 | GRPO (verified) | 30.2% | 30.6% | 30.6% | 97.9% | 30.9% |
+| control: format-only reward (post hoc) | 29.1% | 29.5% | 29.8% | 98.1% | 29.7% |
 
 Why the pre-registered verifier could not read the base model's answer: model copied the template's angle brackets (174); verifier bug: a header swallowed the answer line (it may also be decorated) (145); no answer line at all (38); model left markdown or LaTeX around the answer (26).
 
@@ -56,6 +59,7 @@ Why the pre-registered verifier could not read the base model's answer: model co
 | SFT vs base | did training on its own correct replies help at all? | +13.4 pp | +9.9 to +16.9 pp | the arm scores higher |
 | GRPO (verified) vs base | did GRPO with a verified reward help at all? | +14.8 pp | +11.2 to +18.2 pp | the arm scores higher |
 | GRPO (verified) vs SFT | THE QUESTION: is GRPO better than SFT on the same verified signal? | +1.4 pp | -2.4 to +5.1 pp | no difference measured |
+| control: format-only reward (post hoc) vs base | POST HOC on test (arm added after validation): CONTROL: paying only for the answer line should not teach chemistry | +13.6 pp | +10.0 to +17.4 pp | the arm scores higher |
 
 Every comparison is paired on the same questions in the same order, and `scripts/compare_arms.py` asserts that before subtracting. An interval that crosses zero is reported as no difference measured.
 
@@ -168,6 +172,28 @@ Can repair stand in for training? The base model after one repair turn, against 
 | control: format-only reward | `1` | 21.8% | 21.8% | no | 40 |
 
 Read from the same replies the scores were computed from, not a fresh sample. At least 30 replies per arm are kept in the audit files for reading by hand. *Several answer lines* counts replies with more than one `Answer:`, so it also counts a header such as `### Final Answer:` above the answer line.
+
+### Two replies from the hand-read sample
+
+From the 32 replies per arm kept for reading by hand in the audit files (validation split).
+
+**A right value the verifier cannot read** (base model, `hbd`, true answer `0`). The last lines of the reply:
+
+```text
+Thus, **no hydrogen-bond donors** are present in the molecule.
+Answer: <0>
+```
+
+The verifier reads `<0>`, which is not an integer, so the reply scores zero. The prompt itself shows the template as `Answer: <your answer>`, and the model copies the angle brackets. Replies that do this, of 400: base 72, SFT 3, GRPO (verified) 0, control: random reward 79, control: format-only reward 1. The random-reward control keeps the habit; the arms whose training rewards a readable answer line lose it, the format-only control included.
+
+**A readable answer that is wrong, with reasoning that contradicts it** (GRPO, `logp_choice`, true answer `C`):
+
+```text
+Molecule **D** has a sulfonic acid group, which is highly hydrophilic, making it the most hydrophilic among the four. Therefore, it has the highest Crippen logP value.
+Answer: D
+```
+
+The reply calls molecule D the most hydrophilic, then picks it as the one with the highest logP, the most hydrophobic. The format is perfect, and the verifier scores it wrong, as it should. One reply cannot say how common this is; it shows what a readable but wrong answer looks like after training.
 
 ### What it cost
 

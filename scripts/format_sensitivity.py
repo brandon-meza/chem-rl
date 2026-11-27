@@ -39,7 +39,7 @@ from chem_rl.sensitivity import (FixedSamples, LenientSamples,         # noqa: E
                                  fixed_correct, lenient_correct, lenient_parsable, strict_parsable)
 from chem_rl.tasks import Item                                         # noqa: E402
 from chem_rl.verify import extract_answer, is_correct                  # noqa: E402
-from compare_arms import PAIRS                                         # noqa: E402
+from compare_arms import PAIRS, is_post_hoc                            # noqa: E402
 
 POST_HOC = [("grpo_verified", "grpo_format_only",
              "POST HOC: is the verified gain bigger than the format-only gain?")]
@@ -129,10 +129,12 @@ def arm_block(split: str, arm: str, seed: int) -> dict | None:
             "question_ids": ids, "strict": strict, "fixed": fixed, "lenient": lenient}
 
 
-def compare(blocks: dict, arm: str, ref: str, purpose: str) -> dict:
+def compare(blocks: dict, arm: str, ref: str, purpose: str, split: str) -> dict:
     a, b = blocks[arm], blocks[ref]
     assert a["question_ids"] == b["question_ids"], f"{arm} and {ref} differ in questions"
-    out = {"purpose": purpose}
+    # The whole file is post hoc (a re-reading); this flag says the ARM itself was also added to the
+    # test split after validation, so even its strict number was not pre-registered.
+    out = {"purpose": purpose, "arm_scored_on_test_post_hoc": is_post_hoc(split, arm, ref)}
     for reading in ("strict", "fixed", "lenient"):
         d = M.paired_difference(a[reading], b[reading])
         out[reading] = {"difference": round(d["mean"], 4), "ci_low": round(d["ci_low"], 4),
@@ -191,7 +193,7 @@ def main(split: str, seed: int) -> None:
         "lenient_rule": "removes decoration only (src/chem_rl/sensitivity.py); never changes a value",
         "arms": {a: {k: v for k, v in b.items() if k not in ("question_ids", "strict", "fixed", "lenient")}
                  for a, b in blocks.items()},
-        "comparisons": {f"{a}_vs_{r}": compare(blocks, a, r, p)
+        "comparisons": {f"{a}_vs_{r}": compare(blocks, a, r, p, split)
                         for a, r, p in PAIRS + POST_HOC if a in blocks and r in blocks},
     }
     if split == "validation":
