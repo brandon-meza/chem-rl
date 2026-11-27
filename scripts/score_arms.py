@@ -37,7 +37,9 @@ def main(a: argparse.Namespace) -> None:
     cap = G.chosen_cap(model_id)
     adapter = A.adapter_path(ROOT, a.arm, a.seed)
 
-    tag = f"{a.arm}_{a.split}" + (f"_n{a.n_samples}" if a.n_samples > 1 else "")
+    # The seed is always in the name: without it, scoring seed 1 of an arm would silently overwrite the
+    # score of seed 0 and the seed spread would be lost.
+    tag = f"{a.arm}_{a.split}_seed{a.seed}" + (f"_n{a.n_samples}" if a.n_samples > 1 else "")
     out_path = ROOT / "results" / f"score_{tag}.json"
     if a.split == "test" and out_path.exists() and not a.force:
         raise SystemExit(f"{out_path.name} already exists. The protocol scores the test split once per "

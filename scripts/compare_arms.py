@@ -19,6 +19,8 @@ import json
 import pathlib
 import sys
 
+import numpy as np
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from chem_rl import metrics as M         # noqa: E402
@@ -34,9 +36,31 @@ PAIRS = [
 ]
 
 
-def load(split: str, arm: str) -> dict | None:
-    path = ROOT / "results" / f"score_{arm}_{split}.json"
+def load(split: str, arm: str, seed: int = 0) -> dict | None:
+    path = ROOT / "results" / f"score_{arm}_{split}_seed{seed}.json"
     return json.loads(path.read_text()) if path.exists() else None
+
+
+def seed_spread(split: str, arm: str, seeds: range = range(8)) -> dict:
+    """Every seed of one arm that has been scored, and how far apart they are.
+
+    With one seed this says so rather than implying a spread of zero: a single run cannot separate a
+    real gain from run-to-run variance, and the README has to be able to say which it has.
+    """
+    found = {s: r for s in seeds if (r := load(split, arm, s))}
+    scores = {str(s): r["result"]["overall"]["pass@1"] for s, r in found.items()}
+    out: dict = {"arm": arm, "seeds_scored": sorted(scores), "pass@1_by_seed": scores,
+                 "n_seeds": len(scores)}
+    if len(scores) > 1:
+        values = list(scores.values())
+        out |= {"pass@1_mean": round(float(np.mean(values)), 4),
+                "pass@1_min": min(values), "pass@1_max": max(values),
+                "pass@1_spread": round(max(values) - min(values), 4),
+                "pass@1_sd": round(float(np.std(values, ddof=1)), 4)}
+    elif scores:
+        out["caveat"] = ("one seed only: the run-to-run spread of this arm is unmeasured, so a "
+                         "difference of this size cannot be separated from training variance")
+    return out
 
 
 def paired(arm_result: dict, ref_result: dict, arm: str, ref: str, purpose: str) -> dict:
@@ -59,14 +83,16 @@ def paired(arm_result: dict, ref_result: dict, arm: str, ref: str, purpose: str)
     }
 
 
-def main(split: str) -> None:
-    scored = {arm: s for arm in {a for pair in PAIRS for a in pair[:2]} if (s := load(split, arm))}
-    missing = sorted({a for pair in PAIRS for a in pair[:2]} - set(scored))
-    out: dict = {"split": split, "arms_scored": sorted(scored),
+def main(split: str, seed: int) -> None:
+    wanted = {a for pair in PAIRS for a in pair[:2]}
+    scored = {arm: s for arm in wanted if (s := load(split, arm, seed))}
+    missing = sorted(wanted - set(scored))
+    out: dict = {"split": split, "seed_compared": seed, "arms_scored": sorted(scored),
                  "arms_not_scored_yet": missing,
                  "pairing_rule": "paired on the same questions in the same order; the script asserts it",
                  "reading": "crosses_zero true means no difference was measured, and it is reported as "
                             "that, not as a gain",
+                 "seed_spread": {arm: seed_spread(split, arm) for arm in sorted(wanted)},
                  "per_arm": {}, "comparisons": {}, "skipped": {}}
 
     for arm, s in sorted(scored.items()):
@@ -96,6 +122,10 @@ def main(split: str) -> None:
     for name, c in out["comparisons"].items():
         print(f"{name}: {c['difference']:+.4f} [{c['ci_low']:+.4f}, {c['ci_high']:+.4f}]  "
               f"{c['verdict']}")
+    for arm, s in out["seed_spread"].items():
+        if s["n_seeds"] > 1:
+            print(f"{arm}: {s['n_seeds']} seeds, pass@1 {s['pass@1_min']}-{s['pass@1_max']} "
+                  f"(spread {s['pass@1_spread']})")
     if missing:
         print("not scored yet:", ", ".join(missing))
 
@@ -103,4 +133,6 @@ def main(split: str) -> None:
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--split", choices=("validation", "test"), default="validation")
-    main(p.parse_args().split)
+    p.add_argument("--seed", type=int, default=0, help="which seed's score the pairs compare")
+    a = p.parse_args()
+    main(a.split, a.seed)

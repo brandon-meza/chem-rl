@@ -1,0 +1,56 @@
+{
+  "split": "validation",
+  "seed_compared": 0,
+  "arms_scored": [],
+  "arms_not_scored_yet": [
+    "base",
+    "grpo_format_only",
+    "grpo_random",
+    "grpo_verified",
+    "sft"
+  ],
+  "pairing_rule": "paired on the same questions in the same order; the script asserts it",
+  "reading": "crosses_zero true means no difference was measured, and it is reported as that, not as a gain",
+  "seed_spread": {
+    "base": {
+      "arm": "base",
+      "seeds_scored": [],
+      "pass@1_by_seed": {},
+      "n_seeds": 0
+    },
+    "grpo_format_only": {
+      "arm": "grpo_format_only",
+      "seeds_scored": [],
+      "pass@1_by_seed": {},
+      "n_seeds": 0
+    },
+    "grpo_random": {
+      "arm": "grpo_random",
+      "seeds_scored": [],
+      "pass@1_by_seed": {},
+      "n_seeds": 0
+    },
+    "grpo_verified": {
+      "arm": "grpo_verified",
+      "seeds_scored": [],
+      "pass@1_by_seed": {},
+      "n_seeds": 0
+    },
+    "sft": {
+      "arm": "sft",
+      "seeds_scored": [],
+      "pass@1_by_seed": {},
+      "n_seeds": 0
+    }
+  },
+  "per_arm": {},
+  "comparisons": {},
+  "skipped": {
+    "sft_vs_base": "one of the two arms is not scored yet",
+    "grpo_verified_vs_base": "one of the two arms is not scored yet",
+    "grpo_verified_vs_sft": "one of the two arms is not scored yet",
+    "grpo_random_vs_base": "one of the two arms is not scored yet",
+    "grpo_format_only_vs_base": "one of the two arms is not scored yet",
+    "grpo_verified_vs_grpo_random": "one of the two arms is not scored yet"
+  }
+}

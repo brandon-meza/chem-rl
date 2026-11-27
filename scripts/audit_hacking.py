@@ -100,11 +100,12 @@ def audit_block(group: list[tuple[Item, str]]) -> dict:
 
 
 def main(a: argparse.Namespace) -> None:
-    pairs = rows(ROOT / "runs" / f"replies_{a.arm}_{a.split}.jsonl")
+    source = f"replies_{a.arm}_{a.split}_seed{a.seed}.jsonl"
+    pairs = rows(ROOT / "runs" / source)
     out: dict = {"arm": a.arm, "what_this_arm_is": A.DESCRIPTION[a.arm],
-                 "is_a_control": a.arm in A.CONTROLS, "split": a.split,
+                 "is_a_control": a.arm in A.CONTROLS, "split": a.split, "seed": a.seed,
                  "adapter": A.adapter_name(a.arm, a.seed), "n_replies": len(pairs),
-                 "source": f"runs/replies_{a.arm}_{a.split}.jsonl (the replies pass@1 was computed from)",
+                 "source": f"runs/{source} (the replies pass@1 was computed from)",
                  "by_task": {}, "overall": {}, "replies_read_by_hand": []}
 
     for task in sorted({it.task for it, _ in pairs}):
@@ -130,7 +131,8 @@ def main(a: argparse.Namespace) -> None:
     out["meets_the_protocol_minimum_of_30"] = len(out["replies_read_by_hand"]) >= READ_BY_HAND
 
     (ROOT / "results").mkdir(exist_ok=True)
-    (ROOT / "results" / f"audit_{a.arm}_{a.split}.json").write_text(json.dumps(out, indent=2) + "\n")
+    (ROOT / "results" / f"audit_{a.arm}_{a.split}_seed{a.seed}.json").write_text(
+        json.dumps(out, indent=2) + "\n")
     o = out["overall"]
     print(json.dumps({k: o[k] for k in ("pass@1", "share_with_an_answer_line", "most_common_answer",
                                         "most_common_answer_share",
