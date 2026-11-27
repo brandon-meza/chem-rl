@@ -226,3 +226,29 @@ Code: `src/chem_rl/repair.py`, `scripts/repair.py`.
 generation length, before any arm was scored: the base model's most common way of writing a correct
 formula was `C₁₂H₁₂O₂`, which the parser rejected. Accepting an answer that is chemically identical is
 normalisation, not a loosening of the standard; the requirement for an `Answer:` line is unchanged.
+
+**2026-11-28 — a format sensitivity analysis is added, after the validation scores were seen.** This is
+post hoc and is labelled so everywhere it appears. The primary metric, the strict pre-registered verifier,
+is unchanged, and so is every recorded score. Why it was added: on validation the format-only control
+scored above the verified GRPO arm, and the gains of every trained arm sat mostly in one task (`hbd`),
+where the base model's answer line often did not parse. Reading the replies by hand found two causes:
+(1) **a bug in the verifier**: `answer\s*:\s*(.+)` lets `\s` match a line break, so a header such as
+`### Final Answer:` swallows the next line and the verifier reads `Answer: A` instead of `A`; (2) **the
+model's own habits**: copying the template's angle brackets (`Answer: <0>`) and leaving markdown around
+the number (`1**`). The bug was also in the training reward, which is why the strict reading stays the
+primary metric rather than being replaced. `scripts/format_sensitivity.py` re-reads the replies every arm
+already wrote (no new generation) three ways: strict, asserted equal to the recorded score; *fixed*, the
+same rule with only the bug fixed; and *lenient*, fixed plus decoration removed, which never changes a
+value. It reports the share of parsable answer lines, which the score files' "answer line" share does not
+show, and repeats the pre-registered paired comparisons under each reading, plus one comparison that was
+not pre-registered (verified arm against the format-only control), labelled post hoc. Results:
+`results/format_sensitivity_validation.json`. If an arm's gain disappears under the lenient reading, the
+claim that it learned chemistry is withdrawn and the gain is reported as format repair. The test split
+arms (base, SFT, verified GRPO) are unchanged from the pre-registered list; the format-only control was
+not added to test, because that choice would be made after seeing validation.
+
+**2026-11-28 — the overall guessing baseline is task-aware.** Found while reading the validation scores.
+The overall guessing baseline was the share of the single most common answer pooled across all four
+tasks, which is not a strategy anyone would use: a guesser knows which task it is answering. The overall
+baseline is now the question-weighted mean of the per-task baselines. The per-task baselines are
+unchanged. This raises the bar every arm is compared against; it lowers no score.

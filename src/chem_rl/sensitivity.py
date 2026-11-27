@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import re
 
+from .metrics import QuestionSamples
 from .tasks import Item
 from .verify import canonical_key, extract_answer, parse_for_item
 
@@ -84,3 +85,21 @@ def lenient_correct(item: Item, reply: str) -> bool:
     """Bug fixed AND decoration removed. The value is never changed."""
     text = extract_fixed(reply)
     return _matches(item, None if text is None else lenient_answer(text))
+
+
+class FixedSamples(QuestionSamples):
+    """A question's samples read with the extraction bug fixed (decoration kept)."""
+
+    @property
+    def keys(self) -> list[str | None]:
+        return [canonical_key(self.item, a) if (a := extract_fixed(r)) is not None else None
+                for r in self.replies]
+
+
+class LenientSamples(QuestionSamples):
+    """A question's samples read leniently, so majority voting is not decided by format."""
+
+    @property
+    def keys(self) -> list[str | None]:
+        return [canonical_key(self.item, lenient_answer(a)) if (a := extract_fixed(r)) is not None
+                else None for r in self.replies]

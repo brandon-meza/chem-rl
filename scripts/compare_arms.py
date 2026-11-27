@@ -97,13 +97,16 @@ def main(split: str, seed: int) -> None:
 
     for arm, s in sorted(scored.items()):
         o = s["result"]["overall"]
+        gb = M.task_aware_guessing_baseline(s["result"])
         out["per_arm"][arm] = {
             "what_this_arm_is": s["what_this_arm_is"], "is_a_control": s["is_a_control"],
             "pass@1": o["pass@1"], "ci_low": o["ci_low"], "ci_high": o["ci_high"],
-            "guessing_baseline": o["guessing_baseline"],
+            # Task-aware: each task's most common answer (docs/PROTOCOL.md change log, 2026-11-28).
+            "guessing_baseline": gb,
+            "guessing_baseline_pooled_not_used": o["guessing_baseline"],
             # Two different claims, kept apart on purpose (docs/PROTOCOL.md change log).
-            "beats_guessing_baseline_point_estimate": o["pass@1"] > o["guessing_baseline"],
-            "ci_above_guessing_baseline": o["ci_low"] > o["guessing_baseline"],
+            "beats_guessing_baseline_point_estimate": o["pass@1"] > gb,
+            "ci_above_guessing_baseline": o["ci_low"] > gb,
             "share_with_an_answer_line": o["share_with_an_answer_line"],
             "by_task": {t: {"pass@1": v["pass@1"], "ci_low": v["ci_low"], "ci_high": v["ci_high"],
                             "guessing_baseline": v["guessing_baseline"]}

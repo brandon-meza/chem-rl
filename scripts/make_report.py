@@ -32,6 +32,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from chem_rl import arms as A            # noqa: E402
+from chem_rl import metrics as M         # noqa: E402
 
 RESULTS = ROOT / "results"
 FIGURES = ROOT / "figures"
@@ -171,7 +172,7 @@ def figure_pass_at_k(split: str = "validation", n: int = 16) -> list[str]:
         ax.set_xlabel("k (samples per question)")
         ax.set_title(title, fontsize=10)
         # The guessing baseline applies to both panels: a vote cannot be judged against a different bar.
-        gb = curves[next(iter(curves))]["result"]["overall"]["guessing_baseline"]
+        gb = M.task_aware_guessing_baseline(curves[next(iter(curves))]["result"])
         ax.axhline(gb, color=INK2, linewidth=1.0, linestyle=(0, (4, 3)))
         ax.annotate("guessing baseline", xy=(0.02, gb), xycoords=("axes fraction", "data"),
                     xytext=(0, 4), textcoords="offset points", va="bottom", fontsize=8, color=INK2)
@@ -219,8 +220,9 @@ def figure_per_task(split: str = "validation") -> list[str]:
                     linestyle="none", markeredgecolor=SURFACE, markeredgewidth=1.0,
                     label=LABEL[arm] if row == 0 else None)
         # The guessing baseline belongs to the task, not to an arm: one neutral tick per row.
-        gb = (scores[order[0]]["result"]["overall"] if name == "overall"
-              else scores[order[0]]["result"]["by_task"][name])["guessing_baseline"]
+        res = scores[order[0]]["result"]
+        gb = (M.task_aware_guessing_baseline(res) if name == "overall"
+              else res["by_task"][name]["guessing_baseline"])
         ax.plot([gb, gb], [row - 0.42, row + 0.42], color=INK2, linewidth=1.4,
                 linestyle=(0, (3, 2)))
 
@@ -338,6 +340,97 @@ def table_cost_accuracy() -> list[str]:
               "base model's, so part of its saving is shorter answers, not fewer samples. Training cost "
               "counts one run; the extra seeds measure spread. Seconds are specific to this 16 GB GPU and "
               "batched generation; tokens are the portable unit.", ""]
+    return L + cost_by_reading()
+
+
+READING = {"strict": "as pre-registered", "fixed": "verifier bug fixed", "lenient": "format ignored"}
+
+
+def table_finding() -> list[str]:
+    """The result in one table, from the test split if it was scored, otherwise validation."""
+    for split in ("test", "validation"):
+        if (f := read(f"format_sensitivity_{split}.json")):
+            break
+    else:
+        skipped.append("the main finding (no format_sensitivity_*.json yet)")
+        return []
+    n = next(iter(f["arms"].values()))["overall"]["n"]
+    L = [f"### What was found ({split} split, {n} questions)", "",
+         "Each comparison is read three ways from the same saved replies: *as pre-registered* (the "
+         "primary metric); with one *verifier bug fixed* (a header such as `### Final Answer:` swallowed "
+         "the answer line below it); and with *format ignored* (brackets and markdown around the answer "
+         "removed; a value is never changed). The second and third readings were added after the "
+         "validation scores were seen, and are labelled post hoc.", "",
+         "| Comparison | " + " | ".join(READING.values()) + " |", "|---|---|---|---|"]
+    for name, c in f["comparisons"].items():
+        a, r = name.split("_vs_")
+        cells = [f"{100 * c[k]['difference']:+.1f} pp ({100 * c[k]['ci_low']:+.1f} to "
+                 f"{100 * c[k]['ci_high']:+.1f}); {c[k]['verdict']}" for k in READING]
+        L.append(f"| {LABEL.get(a, a)} vs {LABEL.get(r, r)} | " + " | ".join(cells) + " |")
+    vs_base = [c for name, c in f["comparisons"].items()
+               if name.endswith("_vs_base") and not name.startswith("grpo_random")]
+    gained = [c for c in vs_base if c["strict"]["verdict"] == "the arm scores higher"]
+    kept = [c for c in gained if c["lenient"]["verdict"] == "the arm scores higher"]
+    L.append("")
+    if gained and not kept:
+        L.append("**Every gain over the base model measured by the pre-registered verifier disappears "
+                 "once the answer format is ignored.** What training taught, in this experiment, is to "
+                 "write an answer line the verifier can read. It did not measurably teach the chemistry.")
+    elif kept:
+        L.append(f"{len(kept)} of {len(gained)} gains over the base model survive with the format "
+                 "ignored.")
+    base = f["arms"].get("base", {}).get("overall")
+    if base:
+        L.append(f" The base model's answer line was readable in {pct(base['share_strictly_parsable'])} "
+                 "of its replies; see the format table below for every arm.")
+    L.append("")
+    return L
+
+
+def table_format(split: str) -> list[str]:
+    f = read(f"format_sensitivity_{split}.json")
+    if not f:
+        return []
+    L = [f"### How much of each score is answer format ({split}, post hoc)", "",
+         "| Arm | pass@1 " + READING["strict"] + " | " + READING["fixed"] + " | " + READING["lenient"]
+         + " | Answer line readable | Accuracy when readable |", "|---|---|---|---|---|---|"]
+    for arm, b in f["arms"].items():
+        o = b["overall"]
+        L.append(f"| {LABEL.get(arm, arm)} | {pct(o['strict_pass@1'])} | {pct(o['fixed_pass@1'])} | "
+                 f"{pct(o['lenient_pass@1'])} | {pct(o['share_strictly_parsable'])} | "
+                 f"{pct(o['strict_accuracy_among_parsable'])} |")
+    why = f["arms"].get("base", {}).get("why_strict_failed_to_read_the_answer")
+    if why:
+        L += ["", "Why the pre-registered verifier could not read the base model's answer: "
+              + "; ".join(f"{k} ({v})" for k, v in why.items()) + "."]
+    L += ["", "`scripts/format_sensitivity.py` asserts that the pre-registered reading reproduces every "
+              "recorded score exactly, and that the other readings never lose an answer it accepts. The "
+              "verifier bug was also in the training reward, so the pre-registered reading stays the "
+              "primary metric.", ""]
+    return L
+
+
+def cost_by_reading() -> list[str]:
+    f = read("format_sensitivity_validation.json")
+    c = (f or {}).get("cost_question_under_each_reading")
+    if not c:
+        return []
+    L = ["The same question under each reading of the answer line (post hoc):", "",
+         "| Reading | Base, one sample | GRPO, one sample | Base votes needed to match | "
+         "Training repaid after |", "|---|---|---|---|---|"]
+    for k, v in c.items():
+        kk = v["smallest_base_k_matching_the_arm"]
+        be = v["break_even_questions"]
+        L.append(f"| {READING[k]} | {pct(v['base_single_sample_accuracy'])} | "
+                 f"{pct(v['arm_single_sample_accuracy'])} | {'not reached' if kk is None else f'k={kk}'} | "
+                 f"{'never' if be is None else f'{be:,} questions'} |")
+    lenient = c["lenient"]
+    L.append("")
+    if lenient["smallest_base_k_matching_the_arm"] == 1:
+        L.append("With the format ignored, one base-model sample is already as accurate as one GRPO "
+                 "sample, so training buys no accuracy here. What is left of the saving is that GRPO's "
+                 "replies are shorter.")
+    L.append("")
     return L
 
 
@@ -399,19 +492,24 @@ def table_headline(split: str = "validation") -> list[str]:
         return []
     first = next(iter(scores.values()))["result"]
     n = first["overall"]["n_questions"]
-    L = [f"### Every arm on {split} ({n} questions, greedy)", "",
-         "| Arm | pass@1 | 95% interval | Answer line | Above guessing baseline? |",
-         "|---|---|---|---|---|"]
+    fs = (read(f"format_sensitivity_{split}.json") or {}).get("arms", {})
+    note = (" Scored once per arm; the arms are the three fixed in advance." if split == "test" else "")
+    L = [f"### Every arm on {split} ({n} questions, greedy, pre-registered verifier)", "",
+         "| Arm | pass@1 | 95% interval | Has an answer line | Answer line readable | "
+         "Above guessing baseline? |", "|---|---|---|---|---|---|"]
     for arm, r in scores.items():
         o = r["result"]["overall"]
         # "Above the baseline" means the whole interval is above it, not just the point estimate.
-        above = "yes" if o["ci_low"] > o["guessing_baseline"] else "no"
+        above = "yes" if o["ci_low"] > M.task_aware_guessing_baseline(r["result"]) else "no"
+        readable = fs.get(arm, {}).get("overall", {}).get("share_strictly_parsable")
         L.append(f"| {LABEL[arm]} | {pct(o['pass@1'])} | {pct(o['ci_low'])} to {pct(o['ci_high'])} | "
-                 f"{pct(o['share_with_an_answer_line'])} | {above} |")
-    gb = first["overall"]["guessing_baseline"]
-    L += ["", f"The guessing baseline on this question set is {pct(gb)}: what always giving the most "
-              "common answer scores. **Beating the base model and beating the guessing baseline are two "
-              "different claims**, and the last column is the second one.", ""]
+                 f"{pct(o['share_with_an_answer_line'])} | {pct(readable)} | {above} |")
+    gb = M.task_aware_guessing_baseline(first)
+    L += ["", f"The guessing baseline on this question set is {pct(gb)}: what always giving each "
+              "task's most common answer scores. **Beating the base model and beating the guessing baseline are two "
+              "different claims**, and the last column is the second one. *Readable* means the "
+              "verifier could parse the answer line; *has an answer line* counts `Answer: <0>` too." + note,
+          ""]
     return L
 
 
@@ -436,7 +534,7 @@ def table_comparisons(split: str = "validation") -> list[str]:
     if not c or not c["comparisons"]:
         skipped.append(f"the comparison table (no comparisons_{split}.json yet)")
         return []
-    L = ["### Paired comparisons", "",
+    L = [f"### Paired comparisons on {split} (pre-registered verifier)", "",
          "| Comparison | What it asks | Difference in pass@1 | 95% interval | Reading |",
          "|---|---|---|---|---|"]
     for name, v in c["comparisons"].items():
@@ -452,6 +550,9 @@ def table_comparisons(split: str = "validation") -> list[str]:
               + ", ".join(f"{pct(v)}" for v in spread["pass@1_by_seed"].values())
               + f" (spread {100 * spread['pass@1_spread']:.1f} pp). A difference smaller than that "
                 "spread is not a result.", ""]
+    elif spread and spread.get("n_seeds") == 1 and split == "test":
+        L += ["Only seed 0 of each arm is scored on test, as fixed in advance; the run-to-run spread of "
+              "the GRPO arm is measured on validation, below.", ""]
     elif spread and spread.get("n_seeds") == 1:
         L += ["The GRPO arm has one seed scored so far, so its run-to-run spread is unmeasured.", ""]
     return L
@@ -534,14 +635,15 @@ def card_results() -> list[str]:
         for arm, r in scores.items():
             o = r["result"]["overall"]
             L.append(f"| {LABEL[arm]} | {pct(o['pass@1'])} | {pct(o['ci_low'])} to "
-                     f"{pct(o['ci_high'])} | {pct(o['guessing_baseline'])} |")
+                     f"{pct(o['ci_high'])} | {pct(M.task_aware_guessing_baseline(r['result']))} |")
         L.append("")
         break           # test if it exists, otherwise validation; never both, to avoid cherry-picking
     if not L:
         skipped.append("the model card results block")
         return []
-    c = read("comparisons_validation.json")
+    c = read("comparisons_test.json") or read("comparisons_validation.json")
     if c and c.get("comparisons"):
+        L += [f"Paired comparisons on the {c['split']} split, pre-registered verifier:", ""]
         headline = c["comparisons"].get("grpo_verified_vs_sft")
         if headline:
             L += [f"The comparison the project exists to make, GRPO against SFT on the same questions: "
@@ -553,6 +655,15 @@ def card_results() -> list[str]:
                 L += [f"Control, {LABEL[v['arm']]}: {100 * v['difference']:+.1f} pp "
                       f"[{100 * v['ci_low']:+.1f}, {100 * v['ci_high']:+.1f}] against the base model - "
                       f"{v['verdict']}.", ""]
+    if (f := read("format_sensitivity_test.json") or read("format_sensitivity_validation.json")):
+        L += [f"**Read with the answer format ignored ({f['split']}, post hoc):**", ""]
+        for name, v in f["comparisons"].items():
+            a, r = name.split("_vs_")
+            x = v["lenient"]
+            L.append(f"- {LABEL.get(a, a)} vs {LABEL.get(r, r)}: {100 * x['difference']:+.1f} pp "
+                     f"[{100 * x['ci_low']:+.1f}, {100 * x['ci_high']:+.1f}] - {x['verdict']}.")
+        L += ["", "The adapters mostly learned to write a readable answer line. Do not use them as a "
+                  "chemistry model.", ""]
     return L
 
 
@@ -573,7 +684,9 @@ def inject(marker: str, body: list[str], path: pathlib.Path | None = None) -> bo
 def main() -> None:
     drew = {"training": figure_training(), "pass_at_k": figure_pass_at_k(),
             "per_task": figure_per_task(), "cost_accuracy": figure_cost()}
-    body = (table_headline() + table_per_task() + table_comparisons() + table_cost_accuracy()
+    body = (table_finding() + table_headline("test") + table_format("test")
+            + table_comparisons("test") + table_headline() + table_format("validation")
+            + table_per_task() + table_comparisons() + table_cost_accuracy()
             + table_repair() + table_audit() + table_cost())
     wrote = inject("RESULTS", body)
     card = inject("CARD_RESULTS", card_results(), ROOT / "docs" / "MODEL_CARD.md")

@@ -1,0 +1,302 @@
+{
+ "split": "test",
+ "seed": 0,
+ "post_hoc": true,
+ "why": "added after validation showed the format-only control scoring above the verified arm; the primary metric is the strict, pre-registered verifier and is unchanged",
+ "lenient_rule": "removes decoration only (src/chem_rl/sensitivity.py); never changes a value",
+ "arms": {
+  "base": {
+   "overall": {
+    "n": 800,
+    "strict_pass@1": 0.155,
+    "fixed_pass@1": 0.1925,
+    "lenient_pass@1": 0.2838,
+    "gain_from_reading_leniently": 0.1288,
+    "share_with_an_answer_line": 0.9525,
+    "share_strictly_parsable": 0.5212,
+    "share_leniently_parsable": 0.95,
+    "strict_accuracy_among_parsable": 0.2974,
+    "lenient_ci_low": 0.2525,
+    "lenient_ci_high": 0.315
+   },
+   "by_task": {
+    "aromatic_ring_count": {
+     "n": 200,
+     "strict_pass@1": 0.23,
+     "fixed_pass@1": 0.26,
+     "lenient_pass@1": 0.37,
+     "gain_from_reading_leniently": 0.14,
+     "share_with_an_answer_line": 0.945,
+     "share_strictly_parsable": 0.545,
+     "share_leniently_parsable": 0.935,
+     "strict_accuracy_among_parsable": 0.422
+    },
+    "hba": {
+     "n": 200,
+     "strict_pass@1": 0.22,
+     "fixed_pass@1": 0.265,
+     "lenient_pass@1": 0.285,
+     "gain_from_reading_leniently": 0.065,
+     "share_with_an_answer_line": 0.975,
+     "share_strictly_parsable": 0.78,
+     "share_leniently_parsable": 0.975,
+     "strict_accuracy_among_parsable": 0.2821
+    },
+    "hbd": {
+     "n": 200,
+     "strict_pass@1": 0.025,
+     "fixed_pass@1": 0.055,
+     "lenient_pass@1": 0.25,
+     "gain_from_reading_leniently": 0.225,
+     "share_with_an_answer_line": 0.89,
+     "share_strictly_parsable": 0.15,
+     "share_leniently_parsable": 0.89,
+     "strict_accuracy_among_parsable": 0.1667
+    },
+    "logp_choice": {
+     "n": 200,
+     "strict_pass@1": 0.145,
+     "fixed_pass@1": 0.19,
+     "lenient_pass@1": 0.23,
+     "gain_from_reading_leniently": 0.085,
+     "share_with_an_answer_line": 1.0,
+     "share_strictly_parsable": 0.61,
+     "share_leniently_parsable": 1.0,
+     "strict_accuracy_among_parsable": 0.2377
+    }
+   },
+   "why_strict_failed_to_read_the_answer": {
+    "model copied the template's angle brackets": 174,
+    "verifier bug: a header swallowed the answer line (it may also be decorated)": 145,
+    "no answer line at all": 38,
+    "model left markdown or LaTeX around the answer": 26
+   },
+   "fixed_lost_a_strictly_correct_answer": 0,
+   "still_unreadable_after_lenient_reading": [
+    [
+     "<no answer line>",
+     38
+    ],
+    [
+     "<no aromatic rings>",
+     1
+    ],
+    [
+     "<not aromatic>",
+     1
+    ]
+   ]
+  },
+  "sft": {
+   "overall": {
+    "n": 800,
+    "strict_pass@1": 0.2888,
+    "fixed_pass@1": 0.3025,
+    "lenient_pass@1": 0.3137,
+    "gain_from_reading_leniently": 0.0249,
+    "share_with_an_answer_line": 0.97,
+    "share_strictly_parsable": 0.8888,
+    "share_leniently_parsable": 0.97,
+    "strict_accuracy_among_parsable": 0.3249,
+    "lenient_ci_low": 0.2812,
+    "lenient_ci_high": 0.3463
+   },
+   "by_task": {
+    "aromatic_ring_count": {
+     "n": 200,
+     "strict_pass@1": 0.365,
+     "fixed_pass@1": 0.365,
+     "lenient_pass@1": 0.37,
+     "gain_from_reading_leniently": 0.005,
+     "share_with_an_answer_line": 0.975,
+     "share_strictly_parsable": 0.955,
+     "share_leniently_parsable": 0.975,
+     "strict_accuracy_among_parsable": 0.3822
+    },
+    "hba": {
+     "n": 200,
+     "strict_pass@1": 0.275,
+     "fixed_pass@1": 0.285,
+     "lenient_pass@1": 0.29,
+     "gain_from_reading_leniently": 0.015,
+     "share_with_an_answer_line": 0.97,
+     "share_strictly_parsable": 0.89,
+     "share_leniently_parsable": 0.97,
+     "strict_accuracy_among_parsable": 0.309
+    },
+    "hbd": {
+     "n": 200,
+     "strict_pass@1": 0.23,
+     "fixed_pass@1": 0.26,
+     "lenient_pass@1": 0.295,
+     "gain_from_reading_leniently": 0.065,
+     "share_with_an_answer_line": 0.935,
+     "share_strictly_parsable": 0.75,
+     "share_leniently_parsable": 0.935,
+     "strict_accuracy_among_parsable": 0.3067
+    },
+    "logp_choice": {
+     "n": 200,
+     "strict_pass@1": 0.285,
+     "fixed_pass@1": 0.3,
+     "lenient_pass@1": 0.3,
+     "gain_from_reading_leniently": 0.015,
+     "share_with_an_answer_line": 1.0,
+     "share_strictly_parsable": 0.96,
+     "share_leniently_parsable": 1.0,
+     "strict_accuracy_among_parsable": 0.2969
+    }
+   },
+   "why_strict_failed_to_read_the_answer": {
+    "verifier bug: a header swallowed the answer line (it may also be decorated)": 34,
+    "model left markdown or LaTeX around the answer": 31,
+    "no answer line at all": 24
+   },
+   "fixed_lost_a_strictly_correct_answer": 0,
+   "still_unreadable_after_lenient_reading": [
+    [
+     "<no answer line>",
+     24
+    ]
+   ]
+  },
+  "grpo_verified": {
+   "overall": {
+    "n": 800,
+    "strict_pass@1": 0.3025,
+    "fixed_pass@1": 0.3063,
+    "lenient_pass@1": 0.3063,
+    "gain_from_reading_leniently": 0.0038,
+    "share_with_an_answer_line": 0.99,
+    "share_strictly_parsable": 0.9788,
+    "share_leniently_parsable": 0.99,
+    "strict_accuracy_among_parsable": 0.3091,
+    "lenient_ci_low": 0.275,
+    "lenient_ci_high": 0.3387
+   },
+   "by_task": {
+    "aromatic_ring_count": {
+     "n": 200,
+     "strict_pass@1": 0.395,
+     "fixed_pass@1": 0.41,
+     "lenient_pass@1": 0.41,
+     "gain_from_reading_leniently": 0.015,
+     "share_with_an_answer_line": 1.0,
+     "share_strictly_parsable": 0.96,
+     "share_leniently_parsable": 1.0,
+     "strict_accuracy_among_parsable": 0.4115
+    },
+    "hba": {
+     "n": 200,
+     "strict_pass@1": 0.285,
+     "fixed_pass@1": 0.285,
+     "lenient_pass@1": 0.285,
+     "gain_from_reading_leniently": 0.0,
+     "share_with_an_answer_line": 0.995,
+     "share_strictly_parsable": 0.99,
+     "share_leniently_parsable": 0.995,
+     "strict_accuracy_among_parsable": 0.2879
+    },
+    "hbd": {
+     "n": 200,
+     "strict_pass@1": 0.29,
+     "fixed_pass@1": 0.29,
+     "lenient_pass@1": 0.29,
+     "gain_from_reading_leniently": 0.0,
+     "share_with_an_answer_line": 0.965,
+     "share_strictly_parsable": 0.965,
+     "share_leniently_parsable": 0.965,
+     "strict_accuracy_among_parsable": 0.3005
+    },
+    "logp_choice": {
+     "n": 200,
+     "strict_pass@1": 0.24,
+     "fixed_pass@1": 0.24,
+     "lenient_pass@1": 0.24,
+     "gain_from_reading_leniently": 0.0,
+     "share_with_an_answer_line": 1.0,
+     "share_strictly_parsable": 1.0,
+     "share_leniently_parsable": 1.0,
+     "strict_accuracy_among_parsable": 0.24
+    }
+   },
+   "why_strict_failed_to_read_the_answer": {
+    "verifier bug: a header swallowed the answer line (it may also be decorated)": 8,
+    "no answer line at all": 8,
+    "model left markdown or LaTeX around the answer": 1
+   },
+   "fixed_lost_a_strictly_correct_answer": 0,
+   "still_unreadable_after_lenient_reading": [
+    [
+     "<no answer line>",
+     8
+    ]
+   ]
+  }
+ },
+ "comparisons": {
+  "sft_vs_base": {
+   "purpose": "did training on its own correct replies help at all?",
+   "strict": {
+    "difference": 0.1338,
+    "ci_low": 0.0988,
+    "ci_high": 0.1688,
+    "verdict": "the arm scores higher"
+   },
+   "fixed": {
+    "difference": 0.11,
+    "ci_low": 0.0737,
+    "ci_high": 0.1462,
+    "verdict": "the arm scores higher"
+   },
+   "lenient": {
+    "difference": 0.03,
+    "ci_low": -0.0075,
+    "ci_high": 0.0663,
+    "verdict": "no difference measured"
+   }
+  },
+  "grpo_verified_vs_base": {
+   "purpose": "did GRPO with a verified reward help at all?",
+   "strict": {
+    "difference": 0.1475,
+    "ci_low": 0.1125,
+    "ci_high": 0.1825,
+    "verdict": "the arm scores higher"
+   },
+   "fixed": {
+    "difference": 0.1138,
+    "ci_low": 0.0775,
+    "ci_high": 0.15,
+    "verdict": "the arm scores higher"
+   },
+   "lenient": {
+    "difference": 0.0225,
+    "ci_low": -0.015,
+    "ci_high": 0.06,
+    "verdict": "no difference measured"
+   }
+  },
+  "grpo_verified_vs_sft": {
+   "purpose": "THE QUESTION: is GRPO better than SFT on the same verified signal?",
+   "strict": {
+    "difference": 0.0138,
+    "ci_low": -0.0238,
+    "ci_high": 0.0512,
+    "verdict": "no difference measured"
+   },
+   "fixed": {
+    "difference": 0.0037,
+    "ci_low": -0.0338,
+    "ci_high": 0.0425,
+    "verdict": "no difference measured"
+   },
+   "lenient": {
+    "difference": -0.0075,
+    "ci_low": -0.045,
+    "ci_high": 0.0312,
+    "verdict": "no difference measured"
+   }
+  }
+ }
+}

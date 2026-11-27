@@ -1,0 +1,107 @@
+{
+  "arm": "grpo_verified",
+  "decoding": "sampled T=1.0 top_p=0.95",
+  "n_questions": 252,
+  "per_sample": {
+    "base": {
+      "tokens": 477.8,
+      "seconds": 0.7715
+    },
+    "grpo_verified": {
+      "tokens": 288.6,
+      "seconds": 0.488
+    }
+  },
+  "reply_length_ratio_arm_over_base": 0.604,
+  "curves": {
+    "base": [
+      {
+        "k": 1,
+        "accuracy": 0.0946,
+        "tokens_per_question": 477.8,
+        "seconds_per_question": 0.7715
+      },
+      {
+        "k": 2,
+        "accuracy": 0.1412,
+        "tokens_per_question": 955.6,
+        "seconds_per_question": 1.5431
+      },
+      {
+        "k": 4,
+        "accuracy": 0.195,
+        "tokens_per_question": 1911.2,
+        "seconds_per_question": 3.0861
+      },
+      {
+        "k": 8,
+        "accuracy": 0.2393,
+        "tokens_per_question": 3822.4,
+        "seconds_per_question": 6.1722
+      },
+      {
+        "k": 16,
+        "accuracy": 0.2577,
+        "tokens_per_question": 7644.8,
+        "seconds_per_question": 12.3444
+      }
+    ],
+    "grpo_verified": [
+      {
+        "k": 1,
+        "accuracy": 0.2417,
+        "tokens_per_question": 288.6,
+        "seconds_per_question": 0.488
+      },
+      {
+        "k": 2,
+        "accuracy": 0.2425,
+        "tokens_per_question": 577.2,
+        "seconds_per_question": 0.976
+      },
+      {
+        "k": 4,
+        "accuracy": 0.2573,
+        "tokens_per_question": 1154.4,
+        "seconds_per_question": 1.952
+      },
+      {
+        "k": 8,
+        "accuracy": 0.2672,
+        "tokens_per_question": 2308.8,
+        "seconds_per_question": 3.904
+      },
+      {
+        "k": 16,
+        "accuracy": 0.2731,
+        "tokens_per_question": 4617.6,
+        "seconds_per_question": 7.8079
+      }
+    ]
+  },
+  "arm_single_sample_accuracy": 0.2417,
+  "base_single_sample_accuracy": 0.0946,
+  "train_seconds": 3571.5,
+  "smallest_base_k_matching_the_arm": 16,
+  "largest_k_measured": 16,
+  "base_cost_at_match": {
+    "tokens_per_question": 7644.8,
+    "seconds_per_question": 12.3444
+  },
+  "arm_cost": {
+    "tokens_per_question": 288.6,
+    "seconds_per_question": 0.488
+  },
+  "break_even_questions": 301,
+  "verdict": "base voting needs k=16 to match the arm; the arm's training is repaid after about 301 questions on this GPU",
+  "sources": {
+    "base": "score_base_validation_seed0_n16.json",
+    "grpo_verified": "score_grpo_verified_validation_seed0_n16.json",
+    "training": "grpo_verified_seed0.json"
+  },
+  "training_cost_counted": "one GRPO run (seed 0); the other seeds measure spread and a deployment would train once",
+  "units": {
+    "tokens": "generated tokens per question, portable across hardware",
+    "seconds": "GPU-seconds per question measured on this machine's 16 GB GPU, in batched generation; the break-even point is in this unit"
+  }
+}

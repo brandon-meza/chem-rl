@@ -64,3 +64,11 @@ def test_fixed_extraction_reads_the_line_under_a_final_answer_header():
 
 def test_lenient_handles_a_bracketed_answer_line():
     assert lenient_answer("<Answer: 2>") == "2"
+
+
+def test_task_aware_guessing_baseline_weights_tasks_by_questions():
+    from chem_rl.metrics import task_aware_guessing_baseline
+    result = {"overall": {"guessing_baseline": 0.1},
+              "by_task": {"a": {"guessing_baseline": 0.5, "n_questions": 100},
+                          "b": {"guessing_baseline": 0.2, "n_questions": 300}}}
+    assert task_aware_guessing_baseline(result) == 0.275      # (0.5*100 + 0.2*300) / 400

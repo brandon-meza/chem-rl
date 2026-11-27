@@ -127,3 +127,15 @@ def guessing_baseline(samples: list[QuestionSamples]) -> float:
     for s in samples:
         counts[s.truth_key] = counts.get(s.truth_key, 0) + 1
     return max(counts.values()) / len(samples) if samples else 0.0
+
+
+def task_aware_guessing_baseline(result: dict) -> float:
+    """The overall guessing baseline for a result that spans several tasks.
+
+    A guesser knows which task it is answering, so it gives each task's most common answer. That scores
+    the question-weighted mean of the per-task baselines. The pooled `overall.guessing_baseline` in the
+    score files (the most common answer across all tasks at once) is lower and is not used for claims.
+    """
+    blocks = result["by_task"].values()
+    n = sum(b["n_questions"] for b in blocks)
+    return round(sum(b["guessing_baseline"] * b["n_questions"] for b in blocks) / n, 4)

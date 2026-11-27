@@ -19,9 +19,9 @@ result. They are not meant to be used for anything and are kept so the compariso
 
 ## What they are for
 
-Answering short chemistry questions about a single SMILES string — molecular formula, ring and
-aromatic-ring counts, hydrogen-bond donors and acceptors, stereocentre counts, and picking the molecule
-with the highest Crippen logP out of four. The reply must end with a line `Answer: <...>`.
+Answering short chemistry questions about a single SMILES string. The dataset has more task types, but
+the adapters were trained and scored only on the ones the protocol's inclusion rule kept: `aromatic_ring_count`, `hba`, `hbd`, `logp_choice`
+(`results/task_selection.json`). The reply must end with a line `Answer: <...>`.
 
 **These adapters are a study of a training method, not a tool for chemistry.** Every task they were
 trained on starts out *below its guessing baseline* for the base model, and the point of the experiment
@@ -51,7 +51,25 @@ The test split is scored once per arm, and the scoring script refuses to overwri
 score so that "once" is enforced rather than intended.
 
 <!-- BEGIN CARD_RESULTS -->
-Not generated yet: run `python scripts/make_report.py` once the arms have been scored.
+### Measured on the test split (800 questions, greedy)
+
+| Arm | pass@1 | 95% interval | Guessing baseline |
+|---|---|---|---|
+| base | 15.5% | 13.0% to 18.0% | 34.8% |
+| SFT | 28.9% | 25.8% to 32.0% | 34.8% |
+| GRPO (verified) | 30.2% | 27.1% to 33.5% | 34.8% |
+
+Paired comparisons on the test split, pre-registered verifier:
+
+The comparison the project exists to make, GRPO against SFT on the same questions: +1.4 pp [-2.4, +5.1] - **no difference measured**.
+
+**Read with the answer format ignored (test, post hoc):**
+
+- SFT vs base: +3.0 pp [-0.8, +6.6] - no difference measured.
+- GRPO (verified) vs base: +2.2 pp [-1.5, +6.0] - no difference measured.
+- GRPO (verified) vs SFT: -0.8 pp [-4.5, +3.1] - no difference measured.
+
+The adapters mostly learned to write a readable answer line. Do not use them as a chemistry model.
 <!-- END CARD_RESULTS -->
 
 ## Known limits
@@ -67,6 +85,12 @@ Not generated yet: run `python scripts/make_report.py` once the arms have been s
 - **The reward is the evaluator.** Best-of-N numbers are labelled an oracle for exactly this reason:
   the verifier that picks the best sample is the same one that trained the model, and it would not be
   available for an unseen task.
+- **Most of the measured gain is answer format.** Read with the pre-registered verifier, both trained
+  arms beat the base model. Read with the answer format ignored, neither does (see the results above).
+  The base model often writes an answer line the verifier cannot parse, and training fixes that.
+- **The verifier had a bug, found after scoring.** Its answer-line pattern let a header such as
+  `### Final Answer:` swallow the line below it. The same code was the training reward, so the recorded
+  scores use it; `scripts/format_sensitivity.py` reports the effect of fixing it.
 - **Thinking is disabled** in the chat template for every arm. Results say nothing about the model's
   behaviour with a long reasoning block.
 

@@ -33,8 +33,10 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 from chem_rl import metrics as M                                       # noqa: E402
 from chem_rl.arms import ARMS                                          # noqa: E402
-from chem_rl.sensitivity import (extract_fixed, fixed_correct,        # noqa: E402
-                                 lenient_correct, lenient_parsable, strict_parsable)
+from chem_rl import cost as C                                          # noqa: E402
+from chem_rl.metrics import QuestionSamples                            # noqa: E402
+from chem_rl.sensitivity import (FixedSamples, LenientSamples,         # noqa: E402
+                                 fixed_correct, lenient_correct, lenient_parsable, strict_parsable)
 from chem_rl.tasks import Item                                         # noqa: E402
 from chem_rl.verify import extract_answer, is_correct                  # noqa: E402
 from compare_arms import PAIRS                                         # noqa: E402
@@ -140,6 +142,46 @@ def compare(blocks: dict, arm: str, ref: str, purpose: str) -> dict:
     return out
 
 
+def sampled_curves(arm: str, n: int = 16) -> dict | None:
+    """majority@k from the saved sampled replies, under each reading, for the cost question."""
+    score_path = ROOT / "results" / f"score_{arm}_validation_seed0_n{n}.json"
+    replies_path = ROOT / "runs" / f"replies_{arm}_validation_seed0_n{n}.jsonl"
+    if not (score_path.exists() and replies_path.exists()):
+        return None
+    score = json.loads(score_path.read_text())
+    data = [json.loads(line) for line in replies_path.open()]
+    items = [Item(r["task"], r["question"], r["answer"], r["answer_type"], r["molecules"]) for r in data]
+    ks = sorted(int(k) for k in score["result"]["overall"]["majority@k"])
+    out = {}
+    for name, cls in (("strict", QuestionSamples), ("fixed", FixedSamples), ("lenient", LenientSamples)):
+        group = [cls(it, r["replies"]) for it, r in zip(items, data)]
+        out[name] = {str(k): round(M.majority_at_k(group, k, trials=100), 4) for k in ks}
+    # The same code with the strict reading must reproduce the recorded curve, or nothing here holds.
+    if out["strict"] != score["result"]["overall"]["majority@k"]:
+        raise SystemExit(f"{arm}: strict majority@k does not reproduce the recorded curve")
+    return {"score": score, "curves": out}
+
+
+def cost_under_readings() -> dict | None:
+    base, arm = sampled_curves("base"), sampled_curves("grpo_verified")
+    training = ROOT / "results" / "grpo_verified_seed0.json"
+    if base is None or arm is None or not training.exists():
+        return None
+    train_seconds = json.loads(training.read_text())["cost"]["train_seconds"]
+    out = {}
+    for reading in ("strict", "fixed", "lenient"):
+        b, a = json.loads(json.dumps(base["score"])), json.loads(json.dumps(arm["score"]))
+        b["result"]["overall"]["majority@k"] = base["curves"][reading]
+        a["result"]["overall"]["majority@k"] = arm["curves"][reading]
+        r = C.compare(b, a, train_seconds=train_seconds, arm_name="grpo_verified")
+        out[reading] = {k: r[k] for k in ("base_single_sample_accuracy", "arm_single_sample_accuracy",
+                                          "smallest_base_k_matching_the_arm", "break_even_questions",
+                                          "verdict")}
+        out[reading]["base_majority@k"] = base["curves"][reading]
+        out[reading]["arm_majority@k"] = arm["curves"][reading]
+    return out
+
+
 def main(split: str, seed: int) -> None:
     blocks = {arm: b for arm in ARMS if (b := arm_block(split, arm, seed))}
     out = {
@@ -152,6 +194,8 @@ def main(split: str, seed: int) -> None:
         "comparisons": {f"{a}_vs_{r}": compare(blocks, a, r, p)
                         for a, r, p in PAIRS + POST_HOC if a in blocks and r in blocks},
     }
+    if split == "validation":
+        out["cost_question_under_each_reading"] = cost_under_readings()
     path = ROOT / "results" / f"format_sensitivity_{split}.json"
     path.write_text(json.dumps(out, indent=1) + "\n")
     print(f"wrote {path.relative_to(ROOT)}")
@@ -162,6 +206,9 @@ def main(split: str, seed: int) -> None:
     for a, b in out["arms"].items():
         print(f"  {a:18s} why strict failed: {b['why_strict_failed_to_read_the_answer']}; "
               f"fixed lost {b['fixed_lost_a_strictly_correct_answer']}")
+    for reading, c in (out.get("cost_question_under_each_reading") or {}).items():
+        print(f"  cost [{reading}]: base k=1 {c['base_single_sample_accuracy']}, GRPO k=1 "
+              f"{c['arm_single_sample_accuracy']}; {c['verdict']}")
     for name, c in out["comparisons"].items():
         print(f"  {name:38s} strict {c['strict']['difference']:+.4f} ({c['strict']['verdict']})  "
               f"fixed {c['fixed']['difference']:+.4f} ({c['fixed']['verdict']})  "

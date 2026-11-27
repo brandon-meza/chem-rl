@@ -67,7 +67,7 @@
    },
    "why_strict_failed_to_read_the_answer": {
     "model copied the template's angle brackets": 72,
-    "verifier bug: a header swallowed the answer line": 65,
+    "verifier bug: a header swallowed the answer line (it may also be decorated)": 65,
     "no answer line at all": 18,
     "model left markdown or LaTeX around the answer": 15
    },
@@ -140,7 +140,7 @@
     }
    },
    "why_strict_failed_to_read_the_answer": {
-    "verifier bug: a header swallowed the answer line": 10,
+    "verifier bug: a header swallowed the answer line (it may also be decorated)": 10,
     "model left markdown or LaTeX around the answer": 7,
     "no answer line at all": 6,
     "model copied the template's angle brackets": 3
@@ -214,7 +214,7 @@
     }
    },
    "why_strict_failed_to_read_the_answer": {
-    "verifier bug: a header swallowed the answer line": 6,
+    "verifier bug: a header swallowed the answer line (it may also be decorated)": 6,
     "no answer line at all": 6
    },
    "fixed_lost_a_strictly_correct_answer": 0,
@@ -287,7 +287,7 @@
    },
    "why_strict_failed_to_read_the_answer": {
     "model copied the template's angle brackets": 79,
-    "verifier bug: a header swallowed the answer line": 39,
+    "verifier bug: a header swallowed the answer line (it may also be decorated)": 39,
     "model left markdown or LaTeX around the answer": 17,
     "no answer line at all": 13
    },
@@ -361,7 +361,7 @@
    },
    "why_strict_failed_to_read_the_answer": {
     "no answer line at all": 4,
-    "verifier bug: a header swallowed the answer line": 3,
+    "verifier bug: a header swallowed the answer line (it may also be decorated)": 3,
     "model left markdown or LaTeX around the answer": 1,
     "model copied the template's angle brackets": 1
    },
@@ -520,6 +520,71 @@
     "ci_low": -0.0925,
     "ci_high": 0.0125,
     "verdict": "no difference measured"
+   }
+  }
+ },
+ "cost_question_under_each_reading": {
+  "strict": {
+   "base_single_sample_accuracy": 0.0946,
+   "arm_single_sample_accuracy": 0.2417,
+   "smallest_base_k_matching_the_arm": 16,
+   "break_even_questions": 301,
+   "verdict": "base voting needs k=16 to match the arm; the arm's training is repaid after about 301 questions on this GPU",
+   "base_majority@k": {
+    "1": 0.0946,
+    "2": 0.1412,
+    "4": 0.195,
+    "8": 0.2393,
+    "16": 0.2577
+   },
+   "arm_majority@k": {
+    "1": 0.2417,
+    "2": 0.2425,
+    "4": 0.2573,
+    "8": 0.2672,
+    "16": 0.2731
+   }
+  },
+  "fixed": {
+   "base_single_sample_accuracy": 0.1533,
+   "arm_single_sample_accuracy": 0.2452,
+   "smallest_base_k_matching_the_arm": 8,
+   "break_even_questions": 628,
+   "verdict": "base voting needs k=8 to match the arm; the arm's training is repaid after about 628 questions on this GPU",
+   "base_majority@k": {
+    "1": 0.1533,
+    "2": 0.2013,
+    "4": 0.2432,
+    "8": 0.2739,
+    "16": 0.2876
+   },
+   "arm_majority@k": {
+    "1": 0.2452,
+    "2": 0.2423,
+    "4": 0.2563,
+    "8": 0.2652,
+    "16": 0.2755
+   }
+  },
+  "lenient": {
+   "base_single_sample_accuracy": 0.2529,
+   "arm_single_sample_accuracy": 0.2474,
+   "smallest_base_k_matching_the_arm": 1,
+   "break_even_questions": 12596,
+   "verdict": "base voting needs k=1 to match the arm; the arm's training is repaid after about 12,596 questions on this GPU",
+   "base_majority@k": {
+    "1": 0.2529,
+    "2": 0.2559,
+    "4": 0.2759,
+    "8": 0.3014,
+    "16": 0.3349
+   },
+   "arm_majority@k": {
+    "1": 0.2474,
+    "2": 0.2413,
+    "4": 0.2555,
+    "8": 0.2645,
+    "16": 0.2751
    }
   }
  }
