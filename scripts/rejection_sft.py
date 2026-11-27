@@ -35,7 +35,7 @@ def kept_tasks() -> tuple[str, list[str]]:
     return s["chosen_model"], s["tasks"]
 
 
-def collect(samples: int, prompts: int, temperature: float, max_new_tokens: int, seed: int) -> dict:
+def collect(samples: int, prompts: int, temperature: float, seed: int) -> dict:
     model_id, tasks = kept_tasks()
     max_new_tokens = G.chosen_cap(model_id)
     items = [i for i in E.load_split(ROOT, "train") if i.task in tasks]
