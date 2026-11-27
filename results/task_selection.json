@@ -1,0 +1,70 @@
+{
+  "rule": "keep a task if base pass@1 on validation is between 5% and 90% (docs/PROTOCOL.md, fixed before any measurement)",
+  "models_tried": {
+    "Qwen/Qwen3-0.6B": {
+      "pilot_file": "pilot_Qwen3-0.6B.json",
+      "overall_pass@1": 0.0436,
+      "overall_share_with_an_answer_line": 0.4243,
+      "tasks_kept": [
+        "logp_choice"
+      ],
+      "tasks_dropped": [
+        "aromatic_ring_count",
+        "formula",
+        "hba",
+        "hbd",
+        "ring_count",
+        "stereocenter_count"
+      ],
+      "kept_detail": {
+        "logp_choice": {
+          "pass@1": 0.245,
+          "guessing_baseline": 0.32,
+          "above_guessing_baseline": false
+        }
+      }
+    },
+    "Qwen/Qwen3-1.7B": {
+      "pilot_file": "pilot_Qwen3-1.7B.json",
+      "overall_pass@1": 0.0629,
+      "overall_share_with_an_answer_line": 0.6414,
+      "tasks_kept": [
+        "aromatic_ring_count",
+        "hba",
+        "hbd"
+      ],
+      "tasks_dropped": [
+        "formula",
+        "logp_choice",
+        "ring_count",
+        "stereocenter_count"
+      ],
+      "kept_detail": {
+        "aromatic_ring_count": {
+          "pass@1": 0.17,
+          "guessing_baseline": 0.425,
+          "above_guessing_baseline": false
+        },
+        "hba": {
+          "pass@1": 0.15,
+          "guessing_baseline": 0.235,
+          "above_guessing_baseline": false
+        },
+        "hbd": {
+          "pass@1": 0.06,
+          "guessing_baseline": 0.415,
+          "above_guessing_baseline": false
+        }
+      }
+    }
+  },
+  "chosen_model": "Qwen/Qwen3-1.7B",
+  "why_this_model": "the inclusion rule leaves 3 usable task(s) here against 1 for Qwen/Qwen3-0.6B",
+  "tasks": [
+    "aromatic_ring_count",
+    "hba",
+    "hbd"
+  ],
+  "none_of_the_kept_tasks_beat_the_guessing_baseline": true,
+  "caveat": "Every kept task is below its guessing baseline, so the base model cannot do any of them. The experiment therefore asks whether reinforcement learning improves a model that starts out worse than guessing, and 'above the guessing baseline' is reported as the separate bar for being useful at all."
+}

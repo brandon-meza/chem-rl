@@ -110,4 +110,27 @@ seeing test results; comparing arms on different questions. If any of these happ
 log below and the affected claim is withdrawn.
 
 ## Change log
-- (none yet)
+Decisions taken after a measurement, each with its reason. The rules above were not rewritten to suit a
+result; where a rule turned out to be insufficient, that is said plainly rather than quietly repaired.
+
+**2026-11-27 — the model is `Qwen/Qwen3-1.7B`, not `Qwen/Qwen3-0.6B`.** The protocol allowed 1.7B "if the
+feasibility gate allows"; the gate put the project at about 5 GPU-hours of a 24-hour budget, so it does.
+The deciding measurement is the zero-shot pilot (`results/pilot_Qwen3-0.6B.json`,
+`results/pilot_Qwen3-1.7B.json`): on 0.6B the inclusion rule left **one** task, `logp_choice`, whose
+pass@1 of 0.245 is below its own guessing baseline of 0.320, so an arm comparison there would have
+measured noise. On 1.7B the rule leaves three tasks with a real signal and room above it
+(`aromatic_ring_count` 0.170, `hba` 0.150, `hbd` 0.060). The choice is recorded in
+`results/task_selection.json` by `scripts/select_tasks.py` and is read by every arm; it is not re-decided
+anywhere else. The 0.6B pilot stays in `results/` as the reason.
+
+**2026-11-27 — a gap in the inclusion rule, stated rather than patched.** The 5–90% band says only that
+reinforcement learning has something to work with. It does not say the model can do the task: **all three
+kept tasks are below their guessing baselines**, so the base model is worse than answering the most common
+value. The band is left as written, because changing it after seeing the numbers is exactly what this
+protocol forbids. Instead, every table reports the guessing baseline next to the score, and the README
+must say that beating the base model and beating the guessing baseline are two different claims.
+
+**2026-11-27 — Unicode subscripts are folded to digits in the verifier.** Found while calibrating
+generation length, before any arm was scored: the base model's most common way of writing a correct
+formula was `C₁₂H₁₂O₂`, which the parser rejected. Accepting an answer that is chemically identical is
+normalisation, not a loosening of the standard; the requirement for an `Answer:` line is unchanged.

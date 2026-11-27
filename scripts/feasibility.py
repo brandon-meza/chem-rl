@@ -35,12 +35,13 @@ PLANNED = {"rejection_sampling_generation": {"prompts": 8000, "samples_each": 4}
            "evaluation_samples": {"prompts": 3500, "samples_each": 16}}
 
 
-def main(steps: int, budget_hours: float, num_generations: int, max_completion_length: int) -> None:
+def main(steps: int, budget_hours: float, num_generations: int, max_completion_length: int,
+         model_id: str) -> None:
     out: dict = {"gpu": torch.cuda.get_device_name(0),
                  "capability": list(torch.cuda.get_device_capability(0)),
                  "budget_hours": budget_hours, "planned_runs": PLANNED}
 
-    loaded = G.load()
+    loaded = G.load(model_id)
     out["model"] = {"id": loaded.model_id, "parameters": loaded.n_parameters,
                     "load_seconds": round(loaded.load_seconds, 2),
                     "thinking_flag_changes_the_prompt": loaded.thinking_disabled}
@@ -72,7 +73,7 @@ def main(steps: int, budget_hours: float, num_generations: int, max_completion_l
 
     del loaded
     torch.cuda.empty_cache()
-    out["grpo_smoke"] = grpo_smoke(steps, num_generations, max_completion_length)
+    out["grpo_smoke"] = grpo_smoke(steps, num_generations, max_completion_length, model_id)
 
     sec_per_step = out["grpo_smoke"].get("seconds_per_step")
     if sec_per_step:
@@ -90,18 +91,21 @@ def main(steps: int, budget_hours: float, num_generations: int, max_completion_l
         out["budget"] = {k: round(v, 2) for k, v in hours.items()}
         out["fits_budget"] = bool(hours["total_estimate"] <= budget_hours)
     (ROOT / "results").mkdir(exist_ok=True)
-    (ROOT / "results" / "feasibility.json").write_text(json.dumps(out, indent=2) + "\n")
+    tag = model_id.split("/")[-1]
+    name = "feasibility.json" if model_id == G.MODEL_ID else f"feasibility_{tag}.json"
+    (ROOT / "results" / name).write_text(json.dumps(out, indent=2) + "\n")
     print(json.dumps({k: out[k] for k in ("model", "budget", "fits_budget") if k in out}, indent=2))
 
 
-def grpo_smoke(steps: int, num_generations: int, max_completion_length: int) -> dict:
+def grpo_smoke(steps: int, num_generations: int, max_completion_length: int,
+               model_id: str = G.MODEL_ID) -> dict:
     """A few real GRPO steps with LoRA, to get seconds per step and peak memory."""
     from datasets import Dataset
     from peft import LoraConfig
     from transformers import AutoTokenizer
     from trl import GRPOConfig, GRPOTrainer
 
-    tok = AutoTokenizer.from_pretrained(G.MODEL_ID)
+    tok = AutoTokenizer.from_pretrained(model_id)
     items = B.read_jsonl(ROOT / "data" / "train.jsonl")
     rng = np.random.default_rng(0)
     pick = [items[i] for i in rng.choice(len(items), 64, replace=False)]
@@ -114,7 +118,7 @@ def grpo_smoke(steps: int, num_generations: int, max_completion_length: int) -> 
                      num_generations=num_generations, max_completion_length=max_completion_length,
                      max_steps=steps, logging_steps=1, save_strategy="no", report_to=[],
                      bf16=True, use_vllm=False, learning_rate=1e-5, temperature=1.0)
-    trainer = GRPOTrainer(model=G.MODEL_ID, reward_funcs=[R.correctness_and_format], args=cfg,
+    trainer = GRPOTrainer(model=model_id, reward_funcs=[R.correctness_and_format], args=cfg,
                          train_dataset=ds,
                          peft_config=LoraConfig(r=16, lora_alpha=32, lora_dropout=0.0,
                                                 target_modules="all-linear", task_type="CAUSAL_LM"))
@@ -144,5 +148,6 @@ if __name__ == "__main__":
     p.add_argument("--budget-hours", type=float, default=24.0)
     p.add_argument("--num-generations", type=int, default=8)
     p.add_argument("--max-completion-length", type=int, default=256)
+    p.add_argument("--model", default=G.MODEL_ID)
     a = p.parse_args()
-    main(a.steps, a.budget_hours, a.num_generations, a.max_completion_length)
+    main(a.steps, a.budget_hours, a.num_generations, a.max_completion_length, a.model)

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 import torch
 
-MODEL_ID = "Qwen/Qwen3-0.6B"
+MODEL_ID = "Qwen/Qwen3-0.6B"      # the first model tried; the arms use selection()["chosen_model"]
 
 
 @dataclass
@@ -88,3 +88,12 @@ def generate(loaded: Loaded, prompts: list[str], max_new_tokens: int = 256, batc
             "peak_memory_gb": torch.cuda.max_memory_allocated() / 2 ** 30,
             "batch_size": batch_size, "max_new_tokens": max_new_tokens,
             "decoding": "greedy" if temperature is None else f"sampled T={temperature} top_p={top_p}"}
+
+def selection() -> dict:
+    """The chosen model and task list, as recorded by scripts/select_tasks.py. Never re-decided here."""
+    import json
+    import pathlib
+    path = pathlib.Path(__file__).resolve().parents[2] / "results" / "task_selection.json"
+    if not path.exists():
+        raise SystemExit("run scripts/select_tasks.py first: no results/task_selection.json")
+    return json.loads(path.read_text())
