@@ -17,7 +17,7 @@ and scripts/repair.py refuses to run if it finds any.
 from __future__ import annotations
 
 from .tasks import FORMAT_RULE, Item, _mol
-from .verify import canonical_key, extract_answer, parse_choice, parse_integer
+from .verify import canonical_key, extract_answer, parse_choice, parse_formula, parse_integer
 
 VARIANTS = ("self", "partial", "oracle")
 
@@ -73,6 +73,8 @@ def partial_check(item: Item, reply: str) -> str | None:
     if item.answer_type == "choice":
         return (None if parse_choice(answer, item.molecules) is not None
                 else UNPARSABLE.format(kind=KIND["choice"]))
+    if item.answer_type == "formula":
+        return None if parse_formula(answer) is not None else UNPARSABLE.format(kind=KIND["formula"])
     return None
 
 

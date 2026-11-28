@@ -56,10 +56,13 @@ def main() -> None:
         "tasks": models[chosen]["tasks_kept"],
         "none_of_the_kept_tasks_beat_the_guessing_baseline":
             not any(v["above_guessing_baseline"] for v in detail.values()),
-        "caveat": "Every kept task is below its guessing baseline, so the base model cannot do any of "
-                  "them. The experiment therefore asks whether reinforcement learning improves a model "
-                  "that starts out worse than guessing, and 'above the guessing baseline' is reported as "
-                  "the separate bar for being useful at all.",
+        "caveat": ("Every kept task is below its guessing baseline, so the base model cannot do any of "
+                   "them. The experiment therefore asks whether reinforcement learning improves a model "
+                   "that starts out worse than guessing, and 'above the guessing baseline' is reported as "
+                   "the separate bar for being useful at all."
+                   if not any(v["above_guessing_baseline"] for v in detail.values()) else
+                   "Some kept tasks are above their guessing baseline; 'above the guessing baseline' is "
+                   "reported per task as the separate bar for being useful at all."),
     }
     (ROOT / "results" / "task_selection.json").write_text(json.dumps(out, indent=2) + "\n")
     print(json.dumps(out, indent=2))

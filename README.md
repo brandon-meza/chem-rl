@@ -201,13 +201,15 @@ The reply calls molecule D the most hydrophilic, then picks it as the one with t
 |---|---|---|---|
 | rejection sampling | 2,000 questions x 4 samples | 1.92 h | kept 540 (27.0%) |
 | SFT on what was kept | 540 examples, 2 epochs | 0.13 h | peak 9.8 GB |
-| GRPO (verified) | 250 questions x 8 samples (2,000 rollouts) | 0.99 h | 14.3 s/step, peak 10.1 GB |
-| control: random reward | 250 questions x 8 samples (2,000 rollouts) | 2.46 h | 35.4 s/step, peak 10.2 GB |
-| control: format-only reward | 250 questions x 8 samples (2,000 rollouts) | 2.01 h | 29.0 s/step, peak 10.1 GB |
+| GRPO (verified), seed 0 | 250 questions x 8 samples (2,000 rollouts) | 0.99 h | 14.3 s/step, peak 10.1 GB |
+| GRPO (verified), seed 1 | 250 questions x 8 samples (2,000 rollouts) | 1.96 h | 28.2 s/step, peak 10.4 GB |
+| GRPO (verified), seed 2 | 250 questions x 8 samples (2,000 rollouts) | 1.07 h | 15.4 s/step, peak 10.1 GB |
+| control: random reward, seed 0 | 250 questions x 8 samples (2,000 rollouts) | 2.46 h | 35.4 s/step, peak 10.2 GB |
+| control: format-only reward, seed 0 | 250 questions x 8 samples (2,000 rollouts) | 2.01 h | 29.0 s/step, peak 10.1 GB |
 
-7.5 GPU-hours on one 16 GB consumer card, bf16 and LoRA throughout. Generation during training is plain `transformers`; vLLM was not needed and is recorded as untested.
+10.5 GPU-hours for the rows above (training and rejection sampling; scoring not included) on one 16 GB consumer card, bf16 and LoRA throughout. Generation during training is plain `transformers`; vLLM was not needed and is recorded as untested.
 
-**The two training arms did not see the same amount of data, and this is stated rather than hidden.** SFT sampled 2,000 training questions 4 times each and trained on the 540 replies the verifier accepted. GRPO trained on 250 questions, 8 samples each. Both sizes were fixed from compute before any arm was scored. SFT also used more GPU time. So if GRPO comes out ahead, it did so on fewer questions; if SFT comes out ahead, part of the difference may be the data.
+**The two training arms did not see the same amount of data, and this is stated rather than hidden.** SFT sampled 2,000 training questions 4 times each and trained on the 540 replies the verifier accepted. GRPO trained on 250 questions, 8 samples each. Both sizes were fixed from compute before any arm was scored. SFT used more GPU time than one GRPO seed. So if GRPO comes out ahead, it did so on fewer questions; if SFT comes out ahead, part of the difference may be the data.
 <!-- END RESULTS -->
 
 The figures use the pre-registered verifier, so the format effect described above is inside them.
@@ -266,14 +268,18 @@ The guessing baseline is the share of the most common answer: what a model score
 <!-- END DATASET -->
 
 ## The verifier is the reward
-`src/chem_rl/verify.py` decides every score. It is strict about one thing — the reply must end with
-`Answer: <...>` — and generous about anything that does not change the chemistry: `3`, `three`, `3.0` and
+`src/chem_rl/verify.py` decides every score. It reads the rest of the line after the last `Answer:` in the
+reply (text after that line is ignored), or, if there is no such line, the last `\boxed{...}`. It is
+generous about anything that does not change the chemistry: `3`, `three`, `3.0` and
 `3 rings` all count as three; `H8C9O4` counts as `C9H8O4`; a choice may be given as a letter or as the
 molecule written out. It reports two rewards separately, `format_reward` and `correctness_reward`, so a run
 cannot score by looking well formatted.
 
-What it refuses, on purpose: an answer with no `Answer:` line, even when the right number appears in the
-text; a hedged answer ("about 3"); a formula with a charge, which is ambiguous in plain text.
+What it refuses, on purpose: a reply with neither an `Answer:` line nor a `\boxed{}`, even when the right
+number appears in the text; a hedged number ("about 3"); a formula with a charge, which is ambiguous in plain
+text. One gap, found in review after scoring and left unchanged because this code was the training reward:
+for a choice, an answer that starts with a letter followed by a space or punctuation is read as that letter,
+so `A or B` counts as `A`.
 
 ## Reproduce the dataset
 ```bash

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -35,6 +36,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from chem_rl import arms as A            # noqa: E402
 from compare_arms import is_post_hoc     # noqa: E402
 from chem_rl import metrics as M         # noqa: E402
+from chem_rl import verify as V          # noqa: E402
 
 RESULTS = ROOT / "results"
 FIGURES = ROOT / "figures"
@@ -587,15 +589,20 @@ def table_cost() -> list[str]:
                      f"{c['collect_seconds'] / 3600:.2f} h",
                      f"kept {c['kept_examples']:,} ({pct(c['keep_rate'])})"))
         t = s["training"]
-        rows.append(("SFT on what was kept", f"{t['examples']:,} examples, {t['epochs']:g} epochs",
-                     f"{t['train_seconds'] / 3600:.2f} h", f"peak {t['peak_memory_gb']:.1f} GB"))
+        if "skipped" in t:   # rejection sampling kept nothing, so there was no SFT run
+            rows.append(("SFT on what was kept", "not run", "0.00 h", str(t["skipped"])))
+        else:
+            rows.append(("SFT on what was kept", f"{t['examples']:,} examples, {t['epochs']:g} epochs",
+                         f"{t['train_seconds'] / 3600:.2f} h", f"peak {t['peak_memory_gb']:.1f} GB"))
     for arm in ("grpo_verified", "grpo_random", "grpo_format_only"):
-        if (g := read(f"grpo_{arm.removeprefix('grpo_')}_seed0.json")):
+        for seed in range(3):
+            if not (g := read(f"grpo_{arm.removeprefix('grpo_')}_seed{seed}.json")):
+                continue
             st, co = g["settings"], g["cost"]
             # grpo.py sets the per-device batch to num_generations, so each step is ONE question sampled
             # num_generations times. "questions_used" in the file is the pool the trainer drew from.
-            rows.append((LABEL[arm], f"{st['steps']} questions x {st['num_generations']} samples "
-                                     f"({st['steps'] * st['num_generations']:,} rollouts)",
+            rows.append((f"{LABEL[arm]}, seed {seed}", f"{st['steps']} questions x {st['num_generations']} samples "
+                                                       f"({st['steps'] * st['num_generations']:,} rollouts)",
                          f"{co['train_seconds'] / 3600:.2f} h",
                          f"{co['seconds_per_step']:.1f} s/step, peak {co['peak_memory_gb']:.1f} GB"))
     if not rows:
@@ -604,18 +611,21 @@ def table_cost() -> list[str]:
     L = ["### What it cost", "", "| Step | Size | GPU time | Notes |", "|---|---|---|---|"]
     L += [f"| {a} | {b} | {c} | {d} |" for a, b, c, d in rows]
     total = sum(float(c.split()[0]) for _, _, c, _ in rows)
-    L += ["", f"{total:.1f} GPU-hours on one 16 GB consumer card, bf16 and LoRA throughout. "
+    L += ["", f"{total:.1f} GPU-hours for the rows above (training and rejection sampling; scoring not "
+              "included) on one 16 GB consumer card, bf16 and LoRA throughout. "
               "Generation during training is plain `transformers`; vLLM was not needed and is recorded "
               "as untested.", ""]
     s = read("sft_seed0.json")
     g = read("grpo_verified_seed0.json")
-    if s and g:
+    if s and g and "skipped" not in s["training"]:
         c, st = s["collection"], g["settings"]
+        sft_sec = c["collect_seconds"] + s["training"]["train_seconds"]
+        more = "more" if sft_sec > g["cost"]["train_seconds"] else "less"
         L += ["**The two training arms did not see the same amount of data, and this is stated rather than "
               f"hidden.** SFT sampled {c['prompts_tried']:,} training questions {c['samples_per_prompt']} "
               f"times each and trained on the {c['kept_examples']:,} replies the verifier accepted. GRPO "
               f"trained on {st['steps']:,} questions, {st['num_generations']} samples each. Both sizes were "
-              "fixed from compute before any arm was scored. SFT also used more GPU time. So if GRPO "
+              f"fixed from compute before any arm was scored. SFT used {more} GPU time than one GRPO seed. So if GRPO "
               "comes out ahead, it did so on fewer questions; if SFT comes out ahead, part of the "
               "difference may be the data.", ""]
     return L
@@ -658,10 +668,23 @@ def failure_cases(split: str = "validation") -> list[str]:
     if not (base and grpo):
         skipped.append("the failure cases")
         return []
+    # The rules are as narrow as the sentences written about the reply they pick, so a different
+    # sample can only make a rule find nothing, never make a sentence false.
+    def bracketed_integer(r):
+        e = (r["extracted_answer"] or "").strip()
+        return (e.startswith("<") and e.endswith(">") and str(r["true_answer"]).lstrip("-").isdigit()
+                and V.parse_integer(e) is None)
+
+    def hydrophilic_pick(r):
+        m = re.fullmatch(r"[A-D]", (r["extracted_answer"] or "").strip(" *`()."))
+        pick = m.group(0) if m else None
+        return pick if pick and re.search(rf"\*\*{pick}\*\*[^.]*most hydrophilic", r["reply"]) else None
+
     fmt = [r for r in base["replies_read_by_hand"]
-           if r["classification"] != "correct" and r["correct_under_post_hoc_reading"]["lenient"]]
+           if r["classification"] != "correct" and r["correct_under_post_hoc_reading"]["lenient"]
+           and bracketed_integer(r)]
     chem = [r for r in grpo["replies_read_by_hand"]
-            if "most hydrophilic" in r["reply"] and "highest Crippen logP" in r["reply"]
+            if "highest Crippen logP" in r["reply"] and hydrophilic_pick(r)
             and not r["correct_under_post_hoc_reading"]["lenient"]]
     n_read = {a["arm"]: a["n_replies_read_by_hand"] for a in (base, grpo)}
     L = ["### Two replies from the hand-read sample", "",
@@ -698,7 +721,7 @@ def failure_cases(split: str = "validation") -> list[str]:
         L += [f"**A readable answer that is wrong, with reasoning that contradicts it** (GRPO, "
               f"`{r['task']}`, true answer `{r['true_answer']}`):", "", "```text",
               last_lines(r["reply"], 2), "```", "",
-              "The reply calls molecule D the most hydrophilic, then picks it as the one with the "
+              f"The reply calls molecule {hydrophilic_pick(r)} the most hydrophilic, then picks it as the one with the "
               "highest logP, the most hydrophobic. The format is perfect, and the verifier scores it "
               "wrong, as it should. One reply cannot say how common this is; it shows what a readable "
               "but wrong answer looks like after training.", ""]

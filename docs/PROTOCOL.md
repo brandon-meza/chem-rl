@@ -270,3 +270,13 @@ all). Only the hand-read sample changes; every audit statistic is computed over 
 unchanged. The audit files also now carry the post-hoc reading of each reply beside the diagnostic
 classification, because that classification trusts any answer line and so calls `Answer: <0>` a wrong
 answer even when the value 0 is right.
+
+**2026-11-28 — two gaps between this document and `verify.py`, found in a code review after scoring,
+described rather than changed.** (1) Extraction above says the reply "must end with" an answer line. The
+code takes the last `Answer:` match wherever it is, and text after it is ignored. (2) For a choice, text
+that begins with a letter A-D followed by a space or punctuation is read as that letter, so a hedged
+`Answer: A or B` scores as `A`. The code is the training reward, so changing it now would score the arms
+with a verifier they were not trained against; the README and the module docstring were corrected instead.
+No recorded number changes. The question texts for `hbd` and `stereocenter_count` are also narrower than
+the RDKit function that labels them (S-H donors, and S or N stereocentres); no `hbd` item in any split has
+an S-H group and `stereocenter_count` is not a kept task, so no scored question is affected.

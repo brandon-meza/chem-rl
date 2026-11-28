@@ -82,7 +82,8 @@ def main(per_task: int, max_new_tokens: int, model_id: str) -> None:
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--per-task", type=int, default=200)
-    p.add_argument("--max-new-tokens", type=int, default=512)
+    p.add_argument("--max-new-tokens", type=int, default=None,
+                   help="default: the cap calibrated for this model (results/length_calibration*.json)")
     p.add_argument("--model", default=G.MODEL_ID)
     a = p.parse_args()
-    main(a.per_task, a.max_new_tokens, a.model)
+    main(a.per_task, a.max_new_tokens or G.chosen_cap(a.model), a.model)

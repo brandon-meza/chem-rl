@@ -1,14 +1,16 @@
 """The verifier: pull the answer out of a reply, normalise it, and say whether it is right.
 
-This is the reward. It is deliberately small and strict about one thing only - the reply must end with a
-line `Answer: <...>` - and generous about everything that does not change the chemistry:
+This is the reward. It reads the rest of the line after the LAST `Answer:` in the reply (later text is
+ignored), or the last `\boxed{...}` when there is no answer line, and is generous about everything that does
+not change the chemistry:
 
   integer   "3", "3.", "three", "3 rings" all count as 3; "about 3" does not
   formula   element counts are compared as a multiset, so "H8C9O4" equals "C9H8O4"; spaces, LaTeX
             subscripts and a trailing full stop are removed first. Element symbols stay case-sensitive,
             because "CO" and "Co" are different things; a formula written with a charge is rejected,
             since every molecule here is neutral and plain-text charges are ambiguous.
-  choice    one letter A-D, or the SMILES string of the chosen molecule written out in full
+  choice    one letter A-D, or the SMILES string of the chosen molecule written out in full; text that
+            starts with a letter and then a space or punctuation is read as that letter ("A or B" -> A)
 
 Two rewards are reported separately, so a run cannot pass by looking well formatted:
   format_reward       did the reply end with a parsable answer line of the right kind

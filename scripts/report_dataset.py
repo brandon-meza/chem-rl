@@ -6,8 +6,11 @@ from __future__ import annotations
 
 import json
 import pathlib
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from chem_rl import build as B   # noqa: E402  (the answer-share cap, read from the code that applies it)
 A = json.loads((ROOT / "results" / "dataset_audit.json").read_text())
 
 L = ["### The questions", "",
@@ -22,7 +25,7 @@ sp = A["split"]
 L += ["",
       "The guessing baseline is the share of the most common answer: what a model scores by always giving "
       "that answer. Question sets are built so no answer exceeds "
-      f"{100 * 0.40:.0f}% of a task (see `docs/PROTOCOL.md`).", "",
+      f"{100 * B.MAX_ANSWER_SHARE:.0f}% of a task (see `docs/PROTOCOL.md`).", "",
       "### Molecules and splits", "",
       "| Split | Molecules | Bemis-Murcko scaffolds |", "|---|---|---|"]
 for name in ("train", "validation", "test"):

@@ -135,6 +135,11 @@ def run_build(root: pathlib.Path, per_task: int = 500, molecules: int = 60_000, 
     assert audit["split"]["no_scaffold_is_shared"], "a scaffold reached two splits"
     assert checks["every_stored_answer_is_accepted_by_the_verifier"], "the verifier rejects its own answer"
     assert checks["no_formula_answer_carries_a_charge"], "a formula answer carries a charge"
+    # The cap is a quota on the target count, so a task that cannot fill its quota could break it; check it
+    # on what was actually produced (shares are rounded to 4 decimals in the audit).
+    over = {f"{sp}/{t}": v["most_common_answer_share"] for sp, tasks in audit["tasks"].items()
+            for t, v in tasks.items() if (v["most_common_answer_share"] or 0) > MAX_ANSWER_SHARE + 1e-4}
+    assert not over, f"most common answer above the {MAX_ANSWER_SHARE:.0%} cap: {over}"
     (root / "results").mkdir(parents=True, exist_ok=True)
     (root / "results" / "dataset_audit.json").write_text(json.dumps(audit, indent=2) + "\n")
     return audit

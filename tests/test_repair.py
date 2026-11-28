@@ -72,3 +72,9 @@ def test_flips_by_hand():
     final = [True, False, True, False, True]
     assert P.flips(first, final) == {"wrong_to_right": 1, "right_to_wrong": 1,
                                      "stayed_right": 2, "stayed_wrong": 1}
+
+
+def test_partial_check_catches_an_unreadable_formula():
+    aspirin = T.single_molecule_item("formula", "CC(=O)Oc1ccccc1C(=O)O")
+    assert P.partial_check(aspirin, "Answer: C9H8O4") is None
+    assert P.partial_check(aspirin, "Answer: the formula is <C9H8O4>") is not None

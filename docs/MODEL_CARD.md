@@ -95,6 +95,11 @@ The adapters mostly learned to write a readable answer line. Do not use them as 
 - **The verifier had a bug, found after scoring.** Its answer-line pattern let a header such as
   `### Final Answer:` swallow the line below it. The same code was the training reward, so the recorded
   scores use it; `scripts/format_sensitivity.py` reports the effect of fixing it.
+- **Two question texts are narrower than the RDKit rule that labels them**, found in review after scoring:
+  the `hbd` question says "nitrogen or oxygen", while RDKit's donor count also includes S-H; the
+  `stereocenter_count` question says "carbon", while RDKit also counts S and N centres. No `hbd` question in
+  any split has an S-H group (checked with RDKit), and `stereocenter_count` was not among the kept tasks, so
+  no scored question is affected.
 - **Thinking is disabled** in the chat template for every arm. Results say nothing about the model's
   behaviour with a long reasoning block.
 
