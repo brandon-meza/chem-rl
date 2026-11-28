@@ -1,6 +1,7 @@
 # Protocol
 
-Fixed before any model was run. Committed before the training code existed; check `git log`.
+Fixed before any model was run. Committed before the training code existed; the `history` branch shows it
+(`git log --reverse origin/history`).
 Anything decided after a model run is written in the change log at the bottom, with the reason.
 
 ## The question
