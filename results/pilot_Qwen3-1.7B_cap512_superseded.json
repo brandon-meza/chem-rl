@@ -1,0 +1,225 @@
+{
+  "model": "Qwen/Qwen3-1.7B",
+  "split": "validation",
+  "diagnosis_not_the_reward": {
+    "aromatic_ring_count": {
+      "lenient_pass@1": 0.185,
+      "why": {
+        "correct": 0.17,
+        "right answer, wrong format": 0.015,
+        "wrong answer": 0.815
+      }
+    },
+    "formula": {
+      "lenient_pass@1": 0.0,
+      "why": {
+        "wrong answer": 1.0
+      }
+    },
+    "hba": {
+      "lenient_pass@1": 0.16,
+      "why": {
+        "correct": 0.15,
+        "right answer, wrong format": 0.01,
+        "wrong answer": 0.84
+      }
+    },
+    "hbd": {
+      "lenient_pass@1": 0.105,
+      "why": {
+        "correct": 0.06,
+        "right answer, wrong format": 0.045,
+        "wrong answer": 0.895
+      }
+    },
+    "logp_choice": {
+      "lenient_pass@1": 0.205,
+      "why": {
+        "correct": 0.04,
+        "right answer, wrong format": 0.165,
+        "wrong answer": 0.795
+      }
+    },
+    "ring_count": {
+      "lenient_pass@1": 0.04,
+      "why": {
+        "correct": 0.02,
+        "right answer, wrong format": 0.02,
+        "wrong answer": 0.96
+      }
+    },
+    "stereocenter_count": {
+      "lenient_pass@1": 0.135,
+      "why": {
+        "right answer, wrong format": 0.135,
+        "wrong answer": 0.865
+      }
+    }
+  },
+  "rule": "keep if 5% <= base pass@1 <= 90% (fixed in docs/PROTOCOL.md before this was measured)",
+  "result": {
+    "n_questions": 1400,
+    "n_samples_per_question": 1,
+    "decoding": "greedy",
+    "max_new_tokens": 512,
+    "share_cut_off_by_the_cap": 0.3529,
+    "seconds": 568.0,
+    "completion_tokens_mean": 428.7,
+    "by_task": {
+      "aromatic_ring_count": {
+        "pass@1": 0.17,
+        "ci_low": 0.12,
+        "ci_high": 0.225,
+        "n_questions": 200,
+        "share_with_an_answer_line": 0.885,
+        "guessing_baseline": 0.425
+      },
+      "formula": {
+        "pass@1": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "n_questions": 200,
+        "share_with_an_answer_line": 0.49,
+        "guessing_baseline": 0.01
+      },
+      "hba": {
+        "pass@1": 0.15,
+        "ci_low": 0.1,
+        "ci_high": 0.2,
+        "n_questions": 200,
+        "share_with_an_answer_line": 0.92,
+        "guessing_baseline": 0.235
+      },
+      "hbd": {
+        "pass@1": 0.06,
+        "ci_low": 0.03,
+        "ci_high": 0.095,
+        "n_questions": 200,
+        "share_with_an_answer_line": 0.79,
+        "guessing_baseline": 0.415
+      },
+      "logp_choice": {
+        "pass@1": 0.04,
+        "ci_low": 0.015,
+        "ci_high": 0.07,
+        "n_questions": 200,
+        "share_with_an_answer_line": 0.44,
+        "guessing_baseline": 0.32
+      },
+      "ring_count": {
+        "pass@1": 0.02,
+        "ci_low": 0.005,
+        "ci_high": 0.04,
+        "n_questions": 200,
+        "share_with_an_answer_line": 0.92,
+        "guessing_baseline": 0.405
+      },
+      "stereocenter_count": {
+        "pass@1": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0,
+        "n_questions": 200,
+        "share_with_an_answer_line": 0.045,
+        "guessing_baseline": 0.405
+      }
+    },
+    "overall": {
+      "pass@1": 0.0629,
+      "ci_low": 0.0507,
+      "ci_high": 0.0757,
+      "n_questions": 1400,
+      "share_with_an_answer_line": 0.6414,
+      "guessing_baseline": 0.1779
+    }
+  },
+  "decisions": {
+    "aromatic_ring_count": {
+      "pass@1": 0.17,
+      "ci": [
+        0.12,
+        0.225
+      ],
+      "share_with_an_answer_line": 0.885,
+      "guessing_baseline": 0.425,
+      "kept": true,
+      "reason": "inside 5-90%"
+    },
+    "formula": {
+      "pass@1": 0.0,
+      "ci": [
+        0.0,
+        0.0
+      ],
+      "share_with_an_answer_line": 0.49,
+      "guessing_baseline": 0.01,
+      "kept": false,
+      "reason": "below 5%: too little signal to start from"
+    },
+    "hba": {
+      "pass@1": 0.15,
+      "ci": [
+        0.1,
+        0.2
+      ],
+      "share_with_an_answer_line": 0.92,
+      "guessing_baseline": 0.235,
+      "kept": true,
+      "reason": "inside 5-90%"
+    },
+    "hbd": {
+      "pass@1": 0.06,
+      "ci": [
+        0.03,
+        0.095
+      ],
+      "share_with_an_answer_line": 0.79,
+      "guessing_baseline": 0.415,
+      "kept": true,
+      "reason": "inside 5-90%"
+    },
+    "logp_choice": {
+      "pass@1": 0.04,
+      "ci": [
+        0.015,
+        0.07
+      ],
+      "share_with_an_answer_line": 0.44,
+      "guessing_baseline": 0.32,
+      "kept": false,
+      "reason": "below 5%: too little signal to start from"
+    },
+    "ring_count": {
+      "pass@1": 0.02,
+      "ci": [
+        0.005,
+        0.04
+      ],
+      "share_with_an_answer_line": 0.92,
+      "guessing_baseline": 0.405,
+      "kept": false,
+      "reason": "below 5%: too little signal to start from"
+    },
+    "stereocenter_count": {
+      "pass@1": 0.0,
+      "ci": [
+        0.0,
+        0.0
+      ],
+      "share_with_an_answer_line": 0.045,
+      "guessing_baseline": 0.405,
+      "kept": false,
+      "reason": "below 5%: too little signal to start from"
+    }
+  },
+  "tasks_kept": [
+    "aromatic_ring_count",
+    "hba",
+    "hbd"
+  ],
+  "tasks_dropped": [
+    "formula",
+    "logp_choice",
+    "ring_count",
+    "stereocenter_count"
+  ]
+}

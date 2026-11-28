@@ -1,0 +1,58 @@
+{
+  "collection": {
+    "model": "Qwen/Qwen3-1.7B",
+    "tasks": [
+      "aromatic_ring_count",
+      "hba",
+      "hbd",
+      "logp_choice"
+    ],
+    "max_new_tokens": 1024,
+    "prompts_tried": 2000,
+    "samples_per_prompt": 4,
+    "temperature": 1.0,
+    "kept_examples": 540,
+    "keep_rate": 0.27,
+    "by_task": {
+      "aromatic_ring_count": {
+        "questions": 500,
+        "kept": 111,
+        "keep_rate": 0.222
+      },
+      "hba": {
+        "questions": 500,
+        "kept": 107,
+        "keep_rate": 0.214
+      },
+      "hbd": {
+        "questions": 500,
+        "kept": 90,
+        "keep_rate": 0.18
+      },
+      "logp_choice": {
+        "questions": 500,
+        "kept": 232,
+        "keep_rate": 0.464
+      }
+    },
+    "collect_seconds": 6918.6,
+    "completion_tokens_mean": 450.6
+  },
+  "training": {
+    "model": "Qwen/Qwen3-1.7B",
+    "adapter_dir": "sft_seed0",
+    "epochs": 2.0,
+    "learning_rate": 0.0001,
+    "examples": 540,
+    "train_seconds": 452.2,
+    "peak_memory_gb": 9.85,
+    "loss_first": 0.29589033126831055,
+    "loss_last": 0.28309032917022703,
+    "lora": {
+      "r": 16,
+      "alpha": 32,
+      "target_modules": "all-linear"
+    },
+    "seed": 0
+  }
+}

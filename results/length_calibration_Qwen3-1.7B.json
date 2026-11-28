@@ -1,0 +1,53 @@
+{
+  "model": "Qwen/Qwen3-1.7B",
+  "questions": 70,
+  "per_task": 10,
+  "rule": "smallest cap with fewer than 5% of replies cut off by the cap",
+  "caps": {
+    "256": {
+      "share_cut_off": 0.971,
+      "share_with_an_answer_line": 0.029,
+      "completion_tokens_mean": 255.6,
+      "completion_tokens_p90": 256,
+      "completion_tokens_max": 256,
+      "seconds": 20.9,
+      "share_correct_greedy": 0.0
+    },
+    "512": {
+      "share_cut_off": 0.343,
+      "share_with_an_answer_line": 0.671,
+      "completion_tokens_mean": 424.6,
+      "completion_tokens_p90": 512,
+      "completion_tokens_max": 512,
+      "seconds": 45.1,
+      "share_correct_greedy": 0.043
+    },
+    "1024": {
+      "share_cut_off": 0.071,
+      "share_with_an_answer_line": 0.914,
+      "completion_tokens_mean": 506.0,
+      "completion_tokens_p90": 846,
+      "completion_tokens_max": 1024,
+      "seconds": 84.0,
+      "share_correct_greedy": 0.043
+    },
+    "1536": {
+      "share_cut_off": 0.071,
+      "share_with_an_answer_line": 0.914,
+      "completion_tokens_mean": 542.5,
+      "completion_tokens_p90": 846,
+      "completion_tokens_max": 1536,
+      "seconds": 120.8,
+      "share_correct_greedy": 0.043
+    }
+  },
+  "chosen_cap": 1024,
+  "rule_used": "fallback: no cap meets the limit because some replies never terminate; smallest cap within 1 point of the best cut-off share any cap reaches",
+  "rule_satisfied": false,
+  "non_terminating_floor": 0.071,
+  "answer_line_position": {
+    "replies_with_several_answer_lines": 36,
+    "replies_with_no_answer_line": 6,
+    "example_without_an_answer_line": "To determine the molecular formula of the given SMILES string, we need to analyze the structure and identify the elements present, their counts, and the bonding.\n\nThe SMILES string is:\n\n`Nc1ccc(S(=O)(=O)CCS(=O)(=O)c2ccc(N)cc2)cc1`\n\nLet's break it down step by step:\n\n---\n\n### 1. **Identify the molecule and its components**\n\nThe SMILES string represents a molecule with the following structure:\n\n- A nitrogen atom (N) connected to a carbon chain.\n- The central part of the molecule contains a **two-carbon** group (S(=O)(=O)CCS(=O)(=O)c2ccc(N)cc2) connected to a carbon chain (c1ccc...cc1).\n\n---\n\n###"
+  }
+}

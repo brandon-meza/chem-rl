@@ -1,0 +1,102 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "capability": [
+    12,
+    0
+  ],
+  "budget_hours": 24.0,
+  "planned_runs": {
+    "rejection_sampling_generation": {
+      "prompts": 8000,
+      "samples_each": 4
+    },
+    "grpo": {
+      "steps": 500
+    },
+    "grpo_random_reward_control": {
+      "steps": 500
+    },
+    "grpo_format_only_control": {
+      "steps": 500
+    },
+    "evaluation_samples": {
+      "prompts": 3500,
+      "samples_each": 16
+    }
+  },
+  "model": {
+    "id": "Qwen/Qwen3-0.6B",
+    "parameters": 596049920,
+    "load_seconds": 23.49,
+    "thinking_flag_changes_the_prompt": true
+  },
+  "prompt_tokens_mean": 107.8125,
+  "generation": {
+    "batch_8": {
+      "sequences": 32,
+      "seconds": 9.94,
+      "tokens_per_second": 274.5,
+      "sequences_per_second": 3.219,
+      "peak_memory_gb": 1.5,
+      "share_with_an_answer_line": 0.312,
+      "share_correct_greedy": 0.062
+    },
+    "batch_16": {
+      "sequences": 32,
+      "seconds": 5.87,
+      "tokens_per_second": 428.2,
+      "sequences_per_second": 5.451,
+      "peak_memory_gb": 1.9,
+      "share_with_an_answer_line": 0.344,
+      "share_correct_greedy": 0.062
+    },
+    "batch_32": {
+      "sequences": 32,
+      "seconds": 4.68,
+      "tokens_per_second": 554.4,
+      "sequences_per_second": 6.833,
+      "peak_memory_gb": 2.69,
+      "share_with_an_answer_line": 0.312,
+      "share_correct_greedy": 0.062
+    }
+  },
+  "example_reply": {
+    "question": "Which of these four molecules has the highest Crippen logP (the RDKit estimate of the octanol-water partition coefficient)?\nA: Cn1nc(-c2cccnc2)nc2c(=O)n(C)c(=O)nc1-2\nB: Cc1cc(C)n2nc(C(=O)Nc3ccc(Cl)cc3)cc2n1\nC: CCOC(=O)c1nc(-c2ccc(Cl)cc2)no1\nD: CC(=O)Nc1ccc(NC(=O)c2cccc(-n3cnnn3)c2)cc1\n\nAnswer with one letter.\n\nReason step by step if you want to, then end your reply with a single line in exactly this form:\nAnswer: <your answer>",
+    "truth": "B",
+    "reply": "Answer: B\n\nThe Crippen logP value is a measure of the octanol-water partition coefficient, and the molecule with the highest value is the one with the highest octanol-water partition coefficient. Among the given options, **B: Cc1cc(C)n2nc(C(=O)Nc3ccc(Cl)cc3)cc2n1** has the highest Crippen logP value. \n\nAnswer: B"
+  },
+  "grpo_smoke": {
+    "steps": 3,
+    "num_generations": 8,
+    "max_completion_length": 256,
+    "seconds_total": 11.0,
+    "seconds_per_step": 3.67,
+    "rollouts_per_minute": 130.7,
+    "peak_memory_gb": 2.92,
+    "generation_backend": "transformers (use_vllm=False)",
+    "reward_mean_by_step": [
+      0.025,
+      0.0,
+      0.175
+    ],
+    "completion_length_by_step": [
+      29.625,
+      49.0,
+      108.5
+    ],
+    "trl_defaults_used": {
+      "loss_type": "dapo",
+      "beta_kl": 0.0,
+      "scale_rewards": "group",
+      "epsilon": 0.2
+    }
+  },
+  "budget": {
+    "grpo_500_steps": 0.51,
+    "three_grpo_runs_500_steps": 1.53,
+    "rejection_sampling_generation": 1.3,
+    "evaluation_samples": 2.28,
+    "total_estimate": 5.11
+  },
+  "fits_budget": true
+}

@@ -1,0 +1,104 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "capability": [
+    12,
+    0
+  ],
+  "budget_hours": 24.0,
+  "planned_runs": {
+    "rejection_sampling_generation": {
+      "prompts": 2000,
+      "samples_each": 4
+    },
+    "grpo_runs": {
+      "runs": 3,
+      "steps": 300
+    },
+    "test_pass_at_1": {
+      "arms": 5,
+      "prompts": 800,
+      "samples_each": 1
+    },
+    "pass_at_k_curves": {
+      "arms": 2,
+      "prompts": 400,
+      "samples_each": 16
+    }
+  },
+  "model": {
+    "id": "Qwen/Qwen3-1.7B",
+    "parameters": 1720574976,
+    "load_seconds": 2.28,
+    "thinking_flag_changes_the_prompt": true
+  },
+  "prompt_tokens_mean": 107.8125,
+  "generation": {
+    "batch_8": {
+      "sequences": 32,
+      "seconds": 62.24,
+      "tokens_per_second": 274.8,
+      "sequences_per_second": 0.514,
+      "peak_memory_gb": 4.27,
+      "share_with_an_answer_line": 0.875,
+      "share_correct_greedy": 0.125
+    },
+    "batch_16": {
+      "sequences": 32,
+      "seconds": 48.93,
+      "tokens_per_second": 357.6,
+      "sequences_per_second": 0.654,
+      "peak_memory_gb": 5.34,
+      "share_with_an_answer_line": 0.812,
+      "share_correct_greedy": 0.156
+    },
+    "batch_32": {
+      "sequences": 32,
+      "seconds": 38.08,
+      "tokens_per_second": 480.9,
+      "sequences_per_second": 0.84,
+      "peak_memory_gb": 7.46,
+      "share_with_an_answer_line": 0.812,
+      "share_correct_greedy": 0.125
+    }
+  },
+  "example_reply": {
+    "question": "Which of these four molecules has the highest Crippen logP (the RDKit estimate of the octanol-water partition coefficient)?\nA: Cn1nc(-c2cccnc2)nc2c(=O)n(C)c(=O)nc1-2\nB: Cc1cc(C)n2nc(C(=O)Nc3ccc(Cl)cc3)cc2n1\nC: CCOC(=O)c1nc(-c2ccc(Cl)cc2)no1\nD: CC(=O)Nc1ccc(NC(=O)c2cccc(-n3cnnn3)c2)cc1\n\nAnswer with one letter.\n\nReason step by step if you want to, then end your reply with a single line in exactly this form:\nAnswer: <your answer>",
+    "truth": "B",
+    "reply": "To determine which of the four molecules has the highest Crippen logP value (an estimate of the octanol-water partition coefficient), we need to analyze the molecular structure and the presence of polar groups, especially those that contribute to hydrophobicity or hydrophilicity.\n\n### Step-by-step Analysis:\n\n**A: Cn1nc(-c2cccnc2)nc2c(=O)n(C)c(=O)nc1-2**\n\nThis molecule is complex and contains multiple oxygen-containing groups (e.g., -O-, -C(=O)-, -N(=O)-). It has a high degree of oxygen and nitrogen, which suggests it is polar and may have a relatively high logP.\n\n**B: Cc1cc(C)n2nc(C(=O)Nc3ccc(Cl)cc3)cc2n1**\n\nThis molecule contains a polar group (C(=O)Nc3ccc(Cl)cc3), which is a carbonyl group with a chlorine atom. This group is polar and contributes to hydrophilicity. It also has a high degree of oxygen and nitrogen, suggesting it is polar and may have a moderate logP.\n\n**C: CCOC(=O)c1nc(-c2ccc(Cl)cc2)no1**\n\nThis molecule contains a carbonyl group (C(=O)) and a chlorine atom. The presence of a chlorine atom increases the polarity of the molecule. The structure also includes a hydroxyl group (OH) and a carbonyl group, which are both polar. This molecule is likely to have a moderate t"
+  },
+  "grpo_smoke": {
+    "steps": 3,
+    "num_generations": 8,
+    "max_completion_length": 1024,
+    "seconds_total": 148.4,
+    "seconds_per_step": 49.47,
+    "rollouts_per_minute": 9.7,
+    "peak_memory_gb": 10.16,
+    "generation_backend": "transformers (use_vllm=False)",
+    "reward_mean_by_step": [
+      0.075,
+      0.075,
+      0.2
+    ],
+    "completion_length_by_step": [
+      641.125,
+      588.5,
+      478.375
+    ],
+    "trl_defaults_used": {
+      "loss_type": "dapo",
+      "beta_kl": 0.0,
+      "scale_rewards": "group",
+      "epsilon": 0.2
+    }
+  },
+  "budget": {
+    "generation_rejection_sampling_generation": 2.65,
+    "generation_test_pass_at_1": 1.32,
+    "generation_pass_at_k_curves": 4.23,
+    "grpo_runs": 12.37,
+    "one_grpo_run": 4.12,
+    "total_estimate": 20.57
+  },
+  "fits_budget": true
+}

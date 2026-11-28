@@ -1,0 +1,42 @@
+{
+  "model": "Qwen/Qwen3-0.6B",
+  "questions": 70,
+  "per_task": 10,
+  "rule": "smallest cap with fewer than 5% of replies cut off by the cap",
+  "caps": {
+    "256": {
+      "share_cut_off": 0.114,
+      "share_with_an_answer_line": 0.343,
+      "completion_tokens_mean": 89.8,
+      "completion_tokens_p90": 256,
+      "completion_tokens_max": 256,
+      "seconds": 12.4,
+      "share_correct_greedy": 0.057
+    },
+    "512": {
+      "share_cut_off": 0.0,
+      "share_with_an_answer_line": 0.457,
+      "completion_tokens_mean": 96.5,
+      "completion_tokens_p90": 275,
+      "completion_tokens_max": 357,
+      "seconds": 15.3,
+      "share_correct_greedy": 0.057
+    },
+    "768": {
+      "share_cut_off": 0.0,
+      "share_with_an_answer_line": 0.457,
+      "completion_tokens_mean": 96.5,
+      "completion_tokens_p90": 275,
+      "completion_tokens_max": 357,
+      "seconds": 15.4,
+      "share_correct_greedy": 0.057
+    }
+  },
+  "chosen_cap": 512,
+  "rule_satisfied": true,
+  "answer_line_position": {
+    "replies_with_several_answer_lines": 4,
+    "replies_with_no_answer_line": 38,
+    "example_without_an_answer_line": "The molecular formula of the molecule with the SMILES string is **C\u2081\u2082H\u2081\u2082O\u2082**."
+  }
+}
